@@ -1,0 +1,99 @@
+package com.finlog.insight;
+
+import com.finlog.ai.AiClient;
+import com.finlog.ai.AiClientException;
+import com.finlog.insight.dto.AdviceRequest;
+import com.finlog.insight.dto.AdviceResponse;
+import com.finlog.insight.dto.InsightResponse;
+import com.finlog.profile.Profile;
+import com.finlog.profile.ProfileRepository;
+import com.finlog.transaction.Transaction;
+import com.finlog.transaction.TransactionService;
+import com.finlog.user.User;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+
+@Service
+@RequiredArgsConstructor
+public class InsightService {
+
+    private static final int LIST_LIMIT = 30;
+
+    private static final String ADVICE_SYSTEM_PROMPT =
+            """
+            You are FinLog's financial coach. You get a user's profile and recent transactions as JSON.
+            Give practical, specific, warm advice. Use short paragraphs and a few "- " bullets. You may use a short bold **Heading** line to separate sections.
+            Reference real numbers, their monthly budget and their stated goals where relevant. Keep it under 220 words. No disclaimers, no generic filler.
+            """;
+
+    private final InsightRepository insightRepository;
+    private final TransactionService transactionService;
+    private final ProfileRepository profileRepository;
+    private final AiClient aiClient;
+    private final ObjectMapper objectMapper;
+
+    @Transactional(readOnly = true)
+    public List<InsightResponse> list(User user) {
+        return insightRepository
+                .findByUserIdOrderByCreatedAtDesc(user.getId(), PageRequest.of(0, LIST_LIMIT))
+                .stream()
+                .map(InsightResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public void delete(User user, UUID id) {
+        Insight insight = insightRepository
+                .findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Insight not found"));
+        insightRepository.delete(insight);
+    }
+
+    @Transactional
+    public AdviceResponse getAdvice(User user, AdviceRequest request) {
+        List<Transaction> transactions = transactionService.recentForAdvice(user);
+        if (transactions.isEmpty()) {
+            return AdviceResponse.failure("Log a few entries first and I'll have something to say.");
+        }
+
+        Profile profile = profileRepository.findByUserId(user.getId()).orElse(null);
+        String question = request.question() == null ? "" : request.question().trim();
+        String userPrompt = "Profile:\n"
+                + toJson(profile)
+                + "\n\nTransactions:\n"
+                + toJson(transactions)
+                + "\n\n"
+                + (question.isEmpty() ? "Give me an overview and 3 things to improve." : "Question: " + question);
+
+        String advice;
+        try {
+            advice = aiClient.getAdvice(ADVICE_SYSTEM_PROMPT, userPrompt);
+        } catch (AiClientException e) {
+            return AdviceResponse.failure(e.getMessage());
+        }
+
+        Insight insight = new Insight();
+        insight.setUser(user);
+        insight.setQuestion(question.isEmpty() ? null : question);
+        insight.setAdvice(advice);
+        insightRepository.save(insight);
+
+        return AdviceResponse.success(advice);
+    }
+
+    private String toJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JacksonException e) {
+            return "{}";
+        }
+    }
+}

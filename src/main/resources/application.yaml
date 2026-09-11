@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: fin-log
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/finlog}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+finlog:
+  jwt:
+    # Override with a long random value in every real environment.
+    secret: ${JWT_SECRET:dev-only-secret-change-me-please-this-must-be-at-least-32-bytes-long}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:10080}
+  ai:
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      model: ${ANTHROPIC_MODEL:claude-sonnet-5}
