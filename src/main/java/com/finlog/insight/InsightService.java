@@ -5,10 +5,11 @@ import com.finlog.ai.AiClientException;
 import com.finlog.insight.dto.AdviceRequest;
 import com.finlog.insight.dto.AdviceResponse;
 import com.finlog.insight.dto.InsightResponse;
-import com.finlog.profile.Profile;
 import com.finlog.profile.ProfileRepository;
+import com.finlog.profile.dto.ProfileResponse;
 import com.finlog.transaction.Transaction;
 import com.finlog.transaction.TransactionService;
+import com.finlog.transaction.dto.TransactionResponse;
 import com.finlog.user.User;
 import java.util.List;
 import java.util.UUID;
@@ -64,12 +65,18 @@ public class InsightService {
             return AdviceResponse.failure("Log a few entries first and I'll have something to say.");
         }
 
-        Profile profile = profileRepository.findByUserId(user.getId()).orElse(null);
+        // Serialize DTOs, not entities: entities carry a lazy User (incl. password hash) that must not reach the prompt.
+        ProfileResponse profile = profileRepository
+                .findByUserId(user.getId())
+                .map(ProfileResponse::from)
+                .orElse(null);
+        List<TransactionResponse> transactionData =
+                transactions.stream().map(TransactionResponse::from).toList();
         String question = request.question() == null ? "" : request.question().trim();
         String userPrompt = "Profile:\n"
                 + toJson(profile)
                 + "\n\nTransactions:\n"
-                + toJson(transactions)
+                + toJson(transactionData)
                 + "\n\n"
                 + (question.isEmpty() ? "Give me an overview and 3 things to improve." : "Question: " + question);
 

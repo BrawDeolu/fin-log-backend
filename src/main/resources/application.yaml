@@ -20,4 +20,4 @@ finlog:
   ai:
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:}
-      model: ${ANTHROPIC_MODEL:claude-sonnet-5}
+      model: ${ANTHROPIC_MODEL:claude-sonnet-5-5}
