@@ -31,3 +31,15 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Deployment secrets ###
+.env
+
+### Local / uncommitted additions ###
+.dockerignore
+.env.example
+Dockerfile
+deploy/
+docker-compose.prod.yml
+docs/
+postman/

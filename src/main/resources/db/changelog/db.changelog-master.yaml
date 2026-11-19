@@ -1,4 +1,0 @@
-databaseChangeLog:
-  - include:
-      file: changes/001-init-schema.sql
-      relativeToChangelogFile: true

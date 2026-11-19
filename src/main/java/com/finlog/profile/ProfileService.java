@@ -30,7 +30,7 @@ public class ProfileService {
         profile.setMonthlyBudget(request.monthlyBudget());
         profile.setSavingsTarget(request.savingsTarget());
         profile.setGoals(request.goals());
-        profile.setOnboarded(request.onboarded());
+        profile.setOnboarded(request.onboarded() == null || request.onboarded());
         profile.setBudgetItems(
                 request.budgetItems() == null
                         ? List.of()

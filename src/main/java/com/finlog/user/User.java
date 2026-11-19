@@ -24,8 +24,17 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(name = "password_hash", nullable = false)
+    /** Null for accounts created through Google sign-in that never set a password. */
+    @Column(name = "password_hash")
     private String passwordHash;
+
+    /** Google account {@code sub}; set once the user has signed in with Google. */
+    @Column(name = "google_id", unique = true)
+    private String googleId;
+
+    /** False until an email/password sign-up confirms its address (when confirmation is required). */
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

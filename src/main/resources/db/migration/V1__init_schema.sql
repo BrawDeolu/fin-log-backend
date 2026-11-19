@@ -1,6 +1,4 @@
---liquibase formatted sql
 
---changeset finlog:001-create-users
 CREATE TABLE users (
     id UUID PRIMARY KEY,
     email VARCHAR(255) NOT NULL UNIQUE,
@@ -8,7 +6,6 @@ CREATE TABLE users (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
 
---changeset finlog:002-create-profiles
 CREATE TABLE profiles (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
@@ -24,7 +21,6 @@ CREATE TABLE profiles (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
 
---changeset finlog:003-create-transactions
 CREATE TABLE transactions (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -40,7 +36,6 @@ CREATE TABLE transactions (
 );
 CREATE INDEX transactions_user_occurred_idx ON transactions (user_id, occurred_at DESC);
 
---changeset finlog:004-create-insights
 CREATE TABLE insights (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
