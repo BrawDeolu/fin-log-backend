@@ -35,15 +35,18 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST,
-                                "/api/auth/register",
-                                "/api/auth/login",
-                                "/api/auth/google",
-                                "/api/auth/refresh",
-                                "/api/auth/logout",
-                                "/api/auth/confirm-email",
-                                "/api/auth/resend-confirmation",
-                                "/api/auth/email-code/send",
-                                "/api/auth/email-code/verify")
+                                "/auth/register",
+                                "/auth/login",
+                                "/auth/google",
+                                "/auth/refresh",
+                                "/auth/logout",
+                                "/auth/confirm-email",
+                                "/auth/resend-confirmation",
+                                "/auth/email-code/send",
+                                "/auth/email-code/verify")
+                        .permitAll()
+                        // Liveness/DB check used by the deploy pipeline and uptime monitors.
+                        .requestMatchers(HttpMethod.GET, "/install/status")
                         .permitAll()
                         // Spring forwards unhandled errors to /error; blocking it turns every
                         // 400/404/500 into a misleading 401.
@@ -73,7 +76,7 @@ public class SecurityConfig {
         config.setMaxAge(Duration.ofHours(1));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/api/**", config);
+        source.registerCorsConfiguration("/**", config);
         return source;
     }
 

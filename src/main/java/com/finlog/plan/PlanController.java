@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Budget vs actual. The plan itself is edited through PUT /api/profile. */
 @RestController
-@RequestMapping("/api/plan")
+@RequestMapping("/plan")
 @RequiredArgsConstructor
 public class PlanController {
 

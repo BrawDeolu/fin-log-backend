@@ -1,3 +1,9 @@
+server:
+  # Every route is served under /api (e.g. GET /api/plan, GET /api/install/status). Controller
+  # mappings and security matchers are relative to this, so they must not repeat "/api".
+  servlet:
+    context-path: /api
+
 spring:
   application:
     name: fin-log
