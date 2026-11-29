@@ -43,3 +43,14 @@ deploy/
 docker-compose.prod.yml
 docs/
 postman/
+
+### Env files ###
+.env
+.env.*
+*.env
+
+### Docker ###
+Dockerfile*
+docker-compose*.yml
+docker-compose*.yaml
+.dockerignore
