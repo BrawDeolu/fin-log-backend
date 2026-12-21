@@ -48,6 +48,13 @@ finlog:
     require-email-confirmation: ${REQUIRE_EMAIL_CONFIRMATION:false}
   # Frontend base URL, used to build links in emails.
   app-url: ${APP_URL:http://localhost:3000}
+  # Public base URL of this API including the context path; used to build avatar links.
+  public-url: ${API_PUBLIC_URL:http://localhost:8080/api}
+  storage:
+    # Profile photos are written here. Mount a persistent volume on it in production.
+    avatar-dir: ${AVATAR_DIR:./data/avatars}
+  fx:
+    base-url: ${FX_BASE_URL:https://open.er-api.com/v6}
   cors:
     # Comma-separated origins allowed to call the API from a browser. Wildcard patterns work,
     # e.g. https://*.lovable.app or chrome-extension://<extension-id>.
@@ -67,3 +74,8 @@ finlog:
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:}
       model: ${ANTHROPIC_MODEL:claude-sonnet-5-5}
+    transcribe:
+      # Any OpenAI-compatible speech-to-text API. Unset = POST /transcribe answers 503.
+      api-key: ${TRANSCRIBE_API_KEY:}
+      base-url: ${TRANSCRIBE_BASE_URL:https://api.openai.com/v1}
+      model: ${TRANSCRIBE_MODEL:whisper-1}

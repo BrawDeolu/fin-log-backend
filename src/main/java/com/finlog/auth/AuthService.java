@@ -14,6 +14,7 @@ import com.finlog.user.UserRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthService {
 
     private static final Duration CONFIRM_LINK_TTL = Duration.ofHours(24);
+    private static final Duration RESET_LINK_TTL = Duration.ofHours(1);
     private static final Duration LOGIN_CODE_TTL = Duration.ofMinutes(10);
     private static final Duration EMAIL_RESEND_COOLDOWN = Duration.ofSeconds(60);
     private static final int MAX_CODE_ATTEMPTS = 5;
@@ -209,6 +211,68 @@ public class AuthService {
         token.setUsedAt(Instant.now());
         user.setEmailVerified(true);
         return issueSession(user);
+    }
+
+    /**
+     * Emails a reset link. Silent for unknown emails so it can't be used to discover who has an account.
+     * Google-only accounts get the same email; resetting sets their first password.
+     */
+    @Transactional
+    public void forgotPassword(String rawEmail) {
+        User user = userRepository.findByEmail(normalize(rawEmail)).orElse(null);
+        if (user == null) {
+            return;
+        }
+        enforceCooldown(user, EmailToken.Purpose.PASSWORD_RESET);
+        String token = Tokens.randomToken();
+        saveEmailToken(user, EmailToken.Purpose.PASSWORD_RESET, token, RESET_LINK_TTL);
+        String link = properties.appUrl().replaceAll("/+$", "") + "/auth/reset?token=" + token;
+        emailSender.send(
+                user.getEmail(),
+                "Reset your FinLog password",
+                """
+                Someone asked to reset the password for your FinLog account.
+
+                Choose a new password here:
+                %s
+
+                The link works once and expires in 1 hour. If you didn't ask for this, you can ignore this email.
+                """
+                        .formatted(link));
+    }
+
+    /** Sets the new password, confirms the email, ends every other session and signs the person in. */
+    @Transactional
+    public AuthResponse resetPassword(String rawToken, String newPassword) {
+        EmailToken token = emailTokenRepository
+                .findByTokenHashAndPurpose(Tokens.sha256(rawToken), EmailToken.Purpose.PASSWORD_RESET)
+                .filter(t -> t.getUsedAt() == null && t.getExpiresAt().isAfter(Instant.now()))
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "This link has expired. Ask for a new one."));
+        Instant now = Instant.now();
+        token.setUsedAt(now);
+        User user = token.getUser();
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setEmailVerified(true);
+        refreshTokenRepository.revokeAllForUser(user.getId(), now);
+        return issueSession(user);
+    }
+
+    /** Changes the password, or sets the first one when the account has none (then no current password is needed). */
+    @Transactional
+    public void changePassword(UUID userId, String currentPassword, String newPassword, String keepRefreshToken) {
+        User user = userRepository
+                .findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Unauthorized"));
+        if (user.getPasswordHash() != null
+                && (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPasswordHash()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your current password is wrong.");
+        }
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        if (keepRefreshToken != null && !keepRefreshToken.isBlank()) {
+            String keepHash = Tokens.sha256(keepRefreshToken);
+            refreshTokenRepository.revokeOthersForUser(userId, keepHash, Instant.now());
+        }
     }
 
     private AuthResponse issueSession(User user) {

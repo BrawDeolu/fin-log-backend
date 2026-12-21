@@ -63,7 +63,8 @@ public class ClaudeAiClient implements AiClient {
                     BigDecimal.valueOf(entry.path("amount").asDouble(0)),
                     entry.path("category").asText("Other"),
                     blankToNull(entry.path("merchant").asText(null)),
-                    blankToNull(entry.path("note").asText(null))));
+                    blankToNull(entry.path("note").asText(null)),
+                    blankToNull(entry.path("currency").asText(null))));
         }
         return result;
     }
@@ -136,6 +137,7 @@ public class ClaudeAiClient implements AiClient {
         itemRequired.add("category");
         itemRequired.add("merchant");
         itemRequired.add("note");
+        itemRequired.add("currency");
 
         ObjectNode itemProperties = items.putObject("properties");
         ObjectNode kind = itemProperties.putObject("kind");
@@ -151,6 +153,10 @@ public class ClaudeAiClient implements AiClient {
         ArrayNode categoryEnum = category.putArray("enum");
         categories.forEach(categoryEnum::add);
 
+        itemProperties.putObject("currency")
+                .put("type", "string")
+                .put("description", "ISO 4217 code of the currency this amount is in, e.g. NGN, USD, GBP, EUR.");
+
         itemProperties.putObject("merchant").put("type", "string");
         itemProperties.putObject("note").put("type", "string");
 
@@ -159,12 +165,15 @@ public class ClaudeAiClient implements AiClient {
 
     private String extractionSystemPrompt(String currency) {
         return """
-                You turn casual money talk into structured transactions. Currency is %s.
+                You turn casual money talk into structured transactions. The person's main currency is %s.
                 Rules:
                 - Shorthand: "200k" = 200000, "1.5m" = 1500000, "5 bucks"/"5k" scale accordingly.
                 - "credited", "got paid", "received", "salary" => kind "income". Buying/paying/spending => "expense".
                 - "bought 500 beans" means spent 500 on beans (food), not 500 units.
                 - One message can contain several transactions; return one entry per transaction.
+                - currency: the ISO 4217 code of the currency each amount is in ($ = USD, £ = GBP, € = EUR,
+                  ₦/naira/N = NGN, "dollars" = USD). If no currency is mentioned, use the main currency %1$s.
+                  Never convert amounts; keep the number as the person said it.
                 - merchant: short name of shop/person/source, or "" if unknown.
                 - note: 2-6 word description of what it was.
                 - Pick the closest category from the allowed list. Income always uses "Income".

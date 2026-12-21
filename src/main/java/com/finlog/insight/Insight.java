@@ -35,6 +35,9 @@ public class Insight {
     @Column(nullable = false, columnDefinition = "text")
     private String advice;
 
+    @Column(length = 80)
+    private String headline;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

@@ -26,7 +26,8 @@ public class EmailToken {
 
     public enum Purpose {
         CONFIRM_EMAIL,
-        LOGIN_CODE
+        LOGIN_CODE,
+        PASSWORD_RESET
     }
 
     @Id

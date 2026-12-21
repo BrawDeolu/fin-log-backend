@@ -13,9 +13,15 @@ public record ProfileResponse(
         BigDecimal savingsTarget,
         String goals,
         boolean onboarded,
-        List<BudgetItem> budgetItems) {
+        List<BudgetItem> budgetItems,
+        String avatarUrl) {
 
+    /** Without the photo link: for places (like the coach's prompt) that don't need it. */
     public static ProfileResponse from(Profile profile) {
+        return from(profile, null);
+    }
+
+    public static ProfileResponse from(Profile profile, String avatarUrl) {
         return new ProfileResponse(
                 profile.getDisplayName(),
                 profile.getCurrency(),
@@ -24,6 +30,7 @@ public record ProfileResponse(
                 profile.getSavingsTarget(),
                 profile.getGoals(),
                 profile.isOnboarded(),
-                profile.getBudgetItems());
+                profile.getBudgetItems(),
+                avatarUrl);
     }
 }

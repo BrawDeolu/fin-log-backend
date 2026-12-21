@@ -1,0 +1,84 @@
+package com.finlog.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.UUID;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/** V4 applied on top of a database that already has data (what production looks like on deploy day). */
+class MigrationIntegrationTest {
+
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
+
+    @BeforeAll
+    static void start() {
+        postgres.start();
+    }
+
+    @AfterAll
+    static void stop() {
+        postgres.stop();
+    }
+
+    private Flyway flyway(String target) {
+        return Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .target(target)
+                .load();
+    }
+
+    @Test
+    void existingRowsGetTheirHomeValueAndTheNewTablesAppear() throws Exception {
+        flyway("3").migrate();
+
+        UUID user = UUID.randomUUID();
+        UUID usd = UUID.randomUUID();
+        UUID ngn = UUID.randomUUID();
+        try (Connection c = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+                Statement s = c.createStatement()) {
+            s.execute("insert into users(id,email,password_hash) values ('" + user + "','old@example.com','x')");
+            s.execute("insert into profiles(id,user_id) values (gen_random_uuid(),'" + user + "')");
+            s.execute("insert into transactions(id,user_id,amount,currency,raw_text) values ('" + ngn + "','" + user + "',1500.50,'NGN','a')");
+            s.execute("insert into transactions(id,user_id,amount,currency,raw_text) values ('" + usd + "','" + user + "',20,'USD','b')");
+            s.execute("insert into insights(id,user_id,advice) values (gen_random_uuid(),'" + user + "','old advice')");
+
+            assertThat(flyway("latest").migrate().migrationsExecuted).isEqualTo(1);
+
+            try (ResultSet r = s.executeQuery("select id, amount, amount_home, fx_rate from transactions order by amount")) {
+                int rows = 0;
+                while (r.next()) {
+                    rows++;
+                    assertThat(r.getBigDecimal("amount_home")).isEqualByComparingTo(r.getBigDecimal("amount"));
+                    assertThat(r.getBigDecimal("fx_rate")).isEqualByComparingTo("1");
+                }
+                assertThat(rows).isEqualTo(2);
+            }
+            try (ResultSet r = s.executeQuery("select avatar_key from profiles")) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getString(1)).isNull();
+            }
+            try (ResultSet r = s.executeQuery("select headline from insights")) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getString(1)).isNull();
+            }
+            // new columns are NOT NULL from now on, and the settings table cascades with the user
+            org.junit.jupiter.api.Assertions.assertThrows(java.sql.SQLException.class, () -> s.execute(
+                    "insert into transactions(id,user_id,amount,raw_text) values (gen_random_uuid(),'" + user + "',1,'c')"));
+            s.execute("insert into notification_settings(user_id) values ('" + user + "')");
+            s.execute("delete from users where id = '" + user + "'");
+            try (ResultSet r = s.executeQuery("select count(*) from notification_settings")) {
+                r.next();
+                assertThat(r.getInt(1)).isZero();
+            }
+        }
+    }
+}

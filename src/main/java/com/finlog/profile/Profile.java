@@ -53,6 +53,10 @@ public class Profile {
     @Column(columnDefinition = "text")
     private String goals;
 
+    /** Random name of the photo file; null when there is no photo. */
+    @Column(name = "avatar_key", length = 64)
+    private String avatarKey;
+
     @Column(nullable = false)
     private boolean onboarded = false;
 

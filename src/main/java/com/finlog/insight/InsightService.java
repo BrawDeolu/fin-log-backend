@@ -33,6 +33,8 @@ public class InsightService {
             You are FinLog's financial coach. You get a user's profile and recent transactions as JSON.
             Give practical, specific, warm advice. Use short paragraphs and a few "- " bullets. You may use a short bold **Heading** line to separate sections.
             Reference real numbers, their monthly budget and their stated goals where relevant. Keep it under 220 words. No disclaimers, no generic filler.
+            Start your reply with one line in exactly this form: "Headline: <8 words or fewer that sum up the advice>".
+            Then a blank line, then the advice.
             """;
 
     private final InsightRepository insightRepository;
@@ -87,13 +89,15 @@ public class InsightService {
             return AdviceResponse.failure(e.getMessage());
         }
 
+        Headlines.Parsed parsed = Headlines.parse(advice);
         Insight insight = new Insight();
         insight.setUser(user);
         insight.setQuestion(question.isEmpty() ? null : question);
-        insight.setAdvice(advice);
-        insightRepository.save(insight);
+        insight.setAdvice(parsed.advice());
+        insight.setHeadline(parsed.headline());
+        insight = insightRepository.save(insight);
 
-        return AdviceResponse.success(advice);
+        return AdviceResponse.success(parsed.advice(), InsightResponse.from(insight));
     }
 
     private String toJson(Object value) {

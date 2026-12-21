@@ -1,0 +1,28 @@
+package com.finlog.transcribe;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequiredArgsConstructor
+public class TranscribeController {
+
+    private final TranscribeService transcribeService;
+
+    /** Raw {@code audio/webm} or {@code audio/mp4} body. */
+    @PostMapping(value = "/transcribe", consumes = {"audio/webm", "audio/mp4"})
+    public Map<String, Object> transcribe(HttpServletRequest request) throws IOException {
+        if (request.getContentLengthLong() > TranscribeService.MAX_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "That recording is too long. Keep it under 2 minutes.");
+        }
+        byte[] audio = request.getInputStream().readNBytes(TranscribeService.MAX_BYTES + 1);
+        return transcribeService.transcribe(audio, MediaType.parseMediaType(request.getContentType()));
+    }
+}

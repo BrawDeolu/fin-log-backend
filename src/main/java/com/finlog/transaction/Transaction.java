@@ -42,6 +42,14 @@ public class Transaction {
     @Column(nullable = false, length = 50)
     private String category = "Other";
 
+    /** {@code amount} expressed in the main currency, at the rate on the day it was logged. */
+    @Column(name = "amount_home", nullable = false, precision = 14, scale = 2)
+    private BigDecimal amountHome;
+
+    /** 1 unit of {@code currency} = fxRate of the main currency. */
+    @Column(name = "fx_rate", nullable = false, precision = 18, scale = 8)
+    private BigDecimal fxRate = BigDecimal.ONE;
+
     private String merchant;
 
     private String note;
@@ -62,5 +70,8 @@ public class Transaction {
             occurredAt = now;
         }
         createdAt = now;
+        if (amountHome == null) {
+            amountHome = amount;
+        }
     }
 }

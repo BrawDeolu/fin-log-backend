@@ -6,9 +6,13 @@ import com.finlog.insight.dto.InsightResponse;
 import com.finlog.user.User;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,9 +35,21 @@ public class InsightController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@AuthenticationPrincipal User user, @PathVariable UUID id) {
+    public Map<String, Object> delete(@AuthenticationPrincipal User user, @PathVariable UUID id) {
         insightService.delete(user, id);
-        return ResponseEntity.noContent().build();
+        return Map.of("ok", true);
+    }
+
+    /** The contract answers every 400 from /advice with an AdviceResult, so bad input does too. */
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    public ResponseEntity<AdviceResponse> badAdviceRequest(Exception ex) {
+        String message = ex instanceof MethodArgumentNotValidException invalid
+                ? invalid.getBindingResult().getFieldErrors().stream()
+                        .findFirst()
+                        .map(f -> f.getField() + " " + f.getDefaultMessage())
+                        .orElse("Invalid request")
+                : "Request body is missing or malformed";
+        return ResponseEntity.badRequest().body(AdviceResponse.failure(message));
     }
 
     @PostMapping("/advice")

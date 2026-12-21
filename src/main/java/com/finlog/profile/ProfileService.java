@@ -15,10 +15,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class ProfileService {
 
     private final ProfileRepository profileRepository;
+    private final AvatarStorage avatarStorage;
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(User user) {
-        return ProfileResponse.from(findOrThrow(user));
+        return respond(findOrThrow(user));
     }
 
     @Transactional
@@ -37,7 +38,11 @@ public class ProfileService {
                         : request.budgetItems().stream()
                                 .map(i -> new BudgetItem(i.label(), i.amount()))
                                 .toList());
-        return ProfileResponse.from(profile);
+        return respond(profile);
+    }
+
+    ProfileResponse respond(Profile profile) {
+        return ProfileResponse.from(profile, avatarStorage.urlFor(profile));
     }
 
     private Profile findOrThrow(User user) {

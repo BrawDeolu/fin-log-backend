@@ -1,12 +1,14 @@
 package com.finlog.auth;
 
 import com.finlog.auth.dto.AuthResponse;
+import com.finlog.auth.dto.ChangePasswordRequest;
 import com.finlog.auth.dto.EmailRequest;
 import com.finlog.auth.dto.GoogleAuthRequest;
 import com.finlog.auth.dto.LoginRequest;
 import com.finlog.auth.dto.MeResponse;
 import com.finlog.auth.dto.RefreshTokenRequest;
 import com.finlog.auth.dto.RegisterRequest;
+import com.finlog.auth.dto.ResetPasswordRequest;
 import com.finlog.auth.dto.TokenRequest;
 import com.finlog.auth.dto.VerifyCodeRequest;
 import com.finlog.security.GoogleIdentity;
@@ -97,6 +99,25 @@ public class AuthController {
     @PostMapping("/email-code/verify")
     public AuthResponse verifyLoginCode(@Valid @RequestBody VerifyCodeRequest request) {
         return authService.verifyLoginCode(request.email(), request.code());
+    }
+
+    @PostMapping("/password/forgot")
+    public Map<String, Object> forgotPassword(@Valid @RequestBody EmailRequest request) {
+        authService.forgotPassword(request.email());
+        return OK;
+    }
+
+    @PostMapping("/password/reset")
+    public AuthResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return authService.resetPassword(request.token(), request.password());
+    }
+
+    @PostMapping("/password")
+    public Map<String, Object> changePassword(
+            @AuthenticationPrincipal User user, @Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(
+                user.getId(), request.currentPassword(), request.newPassword(), request.refreshToken());
+        return OK;
     }
 
     /** Session check: 200 with the current user if the access token is valid, 401 otherwise. */

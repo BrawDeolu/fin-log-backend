@@ -43,7 +43,12 @@ public class SecurityConfig {
                                 "/auth/confirm-email",
                                 "/auth/resend-confirmation",
                                 "/auth/email-code/send",
-                                "/auth/email-code/verify")
+                                "/auth/email-code/verify",
+                                "/auth/password/forgot",
+                                "/auth/password/reset")
+                        .permitAll()
+                        // Profile photos load in <img> tags, which can't send a Bearer header.
+                        .requestMatchers(HttpMethod.GET, "/avatars/*")
                         .permitAll()
                         // Liveness/DB check used by the deploy pipeline and uptime monitors.
                         .requestMatchers(HttpMethod.GET, "/install/status")
@@ -70,7 +75,7 @@ public class SecurityConfig {
                 ? List.of()
                 : properties.cors().allowedOrigins().stream().map(String::trim).filter(o -> !o.isEmpty()).toList();
         config.setAllowedOriginPatterns(origins);
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         config.setAllowCredentials(false);
         config.setMaxAge(Duration.ofHours(1));

@@ -2,6 +2,7 @@ package com.finlog.common;
 
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -35,6 +36,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         return ResponseEntity.badRequest().body(Map.of("error", "Invalid value for " + ex.getName()));
+    }
+
+    /** A query string that can't be parsed (stray "=", bad escapes...) is the caller's mistake, not a 500. */
+    @ExceptionHandler(InvalidParameterException.class)
+    public ResponseEntity<Map<String, Object>> handleBadQueryString(InvalidParameterException ex) {
+        return ResponseEntity.badRequest().body(Map.of("error", "The query string is malformed"));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
