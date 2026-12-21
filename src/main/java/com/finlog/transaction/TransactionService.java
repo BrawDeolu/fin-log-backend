@@ -26,7 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class TransactionService {
 
-    static final List<String> CATEGORIES = List.of(
+    public static final List<String> CATEGORIES = List.of(
             "Food & Groceries",
             "Transport",
             "Housing & Utilities",
@@ -65,8 +65,13 @@ public class TransactionService {
                 user.getId(), PageRequest.of(0, ADVICE_CONTEXT_LIMIT));
     }
 
-    @Transactional
     public LogEntryResponse logEntry(User user, LogEntryRequest request) {
+        return logEntry(user, request, "voice".equals(request.via()) ? "voice" : "text");
+    }
+
+    /** {@code via}: how the words arrived: text, voice or assistant (an AI assistant through the MCP connector). */
+    @Transactional
+    public LogEntryResponse logEntry(User user, LogEntryRequest request, String via) {
         String home = mainCurrency(user, request.currency());
 
         List<ExtractedTransaction> extracted;
@@ -78,7 +83,7 @@ public class TransactionService {
 
         List<Transaction> rows = new ArrayList<>();
         for (ExtractedTransaction e : extracted) {
-            Transaction t = toTransaction(user, e, request.text(), home, "voice".equals(request.via()) ? "voice" : "text");
+            Transaction t = toTransaction(user, e, request.text(), home, via);
             if (t.getAmount().compareTo(BigDecimal.ZERO) > 0) {
                 rows.add(t);
             }

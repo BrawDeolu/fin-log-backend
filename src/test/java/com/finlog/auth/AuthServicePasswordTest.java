@@ -43,7 +43,8 @@ class AuthServicePasswordTest {
                 new FinLogProperties.Jwt("x", 60), new FinLogProperties.Auth(30, false),
                 "https://app.finlog.ng/", null, null, null, null, null, null, null, null);
         service = new AuthService(
-                users, mock(ProfileRepository.class), refreshTokens, emailTokens, encoder, jwt, emailSender, properties);
+                users, mock(ProfileRepository.class), refreshTokens, emailTokens, encoder, jwt, emailSender, properties,
+                mock(com.finlog.mcp.ConnectionService.class));
         user = new User();
         user.setId(UUID.randomUUID());
         user.setEmail("ada@example.com");

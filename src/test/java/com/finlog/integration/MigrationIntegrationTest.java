@@ -71,7 +71,7 @@ class MigrationIntegrationTest {
                 assertThat(r.getString(1)).isNull();
             }
             // V5 (admin dashboard) on top of the same data: everyone stays a plain, enabled user; entries are "text"
-            assertThat(flyway("latest").migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(flyway("latest").migrate().migrationsExecuted).isEqualTo(2); // V5 and V6
             try (ResultSet r = s.executeQuery("select role, disabled from users")) {
                 assertThat(r.next()).isTrue();
                 assertThat(r.getString("role")).isEqualTo("user");

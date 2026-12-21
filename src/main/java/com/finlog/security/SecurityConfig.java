@@ -60,6 +60,10 @@ public class SecurityConfig {
                         // Usage events from the landing page and the app; a token is optional.
                         .requestMatchers(HttpMethod.POST, "/events")
                         .permitAll()
+                        // The MCP connector: assistants authenticate with their own tokens, which the
+                        // MCP controllers check themselves (they must answer with WWW-Authenticate headers).
+                        .requestMatchers("/mcp", "/oauth/**", "/.well-known/**")
+                        .permitAll()
                         // Dashboard: viewers read, only admins change anything.
                         .requestMatchers(HttpMethod.GET, "/admin/**")
                         .hasAnyRole("VIEWER", "ADMIN")

@@ -65,6 +65,7 @@ public class AdminUserService {
     private final AccountService accountService;
     private final AuthService authService;
     private final AuditService auditService;
+    private final com.finlog.mcp.ConnectionService assistantConnections;
 
     @Transactional(readOnly = true)
     public UserPage list(
@@ -186,6 +187,7 @@ public class AdminUserService {
     public void signOut(User admin, UUID userId) {
         User user = find(userId);
         refreshTokenRepository.revokeAllForUser(user.getId(), Instant.now());
+        assistantConnections.revokeAllForUser(user.getId());
         auditService.record(admin, "user.signout", user, null);
     }
 

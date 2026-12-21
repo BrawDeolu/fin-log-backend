@@ -42,6 +42,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final EmailSender emailSender;
     private final FinLogProperties properties;
+    private final com.finlog.mcp.ConnectionService assistantConnections;
 
     /** Returns an {@link AuthResponse}, or a {@link ConfirmationPendingResponse} when email confirmation is on. */
     @Transactional
@@ -255,6 +256,7 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setEmailVerified(true);
         refreshTokenRepository.revokeAllForUser(user.getId(), now);
+        assistantConnections.revokeAllForUser(user.getId());
         return issueSession(user);
     }
 
@@ -269,6 +271,7 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your current password is wrong.");
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        assistantConnections.revokeAllForUser(userId);
         if (keepRefreshToken != null && !keepRefreshToken.isBlank()) {
             String keepHash = Tokens.sha256(keepRefreshToken);
             refreshTokenRepository.revokeOthersForUser(userId, keepHash, Instant.now());

@@ -73,6 +73,15 @@ finlog:
   admin:
     # Comma-separated emails that become admins when they sign in (they can then add the rest of the team).
     emails: ${ADMIN_EMAILS:}
+  mcp:
+    # The connector address given to assistants. Served at the host root, so nginx maps /mcp, /oauth and
+    # /.well-known onto the /api context path (deploy/nginx-finlog.conf). Locally there is no proxy:
+    # MCP_RESOURCE=http://localhost:8080/api/mcp makes every advertised address include /api.
+    resource: ${MCP_RESOURCE:http://localhost:8080/api/mcp}
+    # Clients whose redirect hosts are all listed show as verified on the consent screen.
+    trusted-hosts: ${MCP_TRUSTED_HOSTS:claude.ai,claude.com,chatgpt.com}
+    # Hashes codes and tokens. Separate from JWT_SECRET; required in staging/production.
+    token-key: ${MCP_TOKEN_KEY:dev-only-mcp-token-key-change-me-please-32-bytes}
   ai:
     # JSON, per model: USD per million input/output tokens, USD per audio minute. Unlisted models cost 0.
     # e.g. {"claude-sonnet-5-5":{"inputPerMillion":3,"outputPerMillion":15},"whisper-1":{"audioPerMinute":0.006}}

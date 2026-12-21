@@ -31,4 +31,24 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
             """)
     List<CategoryTotal> totalsByCategory(
             @Param("userId") UUID userId, @Param("from") Instant from, @Param("to") Instant to);
+
+    boolean existsByUserId(UUID userId);
+
+    /**
+     * Filtered, newest first, keyset-paged: pass the last row's time and id as the cursor (a far-future time and
+     * the highest id for the first page). Empty strings mean "no filter" so no parameter is ever null.
+     */
+    @Query("""
+            select t from Transaction t
+            where t.user.id = :userId and t.occurredAt >= :from and t.occurredAt < :to
+              and (:kind = '' or t.kind = :kind)
+              and (:category = '' or t.category = :category)
+              and (:pattern = '' or lower(coalesce(t.merchant, '')) like :pattern or lower(coalesce(t.note, '')) like :pattern)
+              and (t.occurredAt < :cursorAt or (t.occurredAt = :cursorAt and t.id < :cursorId))
+            order by t.occurredAt desc, t.id desc
+            """)
+    List<Transaction> search(
+            @Param("userId") UUID userId, @Param("from") Instant from, @Param("to") Instant to,
+            @Param("kind") String kind, @Param("category") String category, @Param("pattern") String pattern,
+            @Param("cursorAt") Instant cursorAt, @Param("cursorId") UUID cursorId, Pageable pageable);
 }
