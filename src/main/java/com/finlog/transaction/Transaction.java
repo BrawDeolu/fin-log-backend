@@ -50,6 +50,14 @@ public class Transaction {
     @Column(name = "fx_rate", nullable = false, precision = 18, scale = 8)
     private BigDecimal fxRate = BigDecimal.ONE;
 
+    /** {@code text} or {@code voice}: how the words were entered. */
+    @Column(nullable = false, length = 10)
+    private String via = "text";
+
+    /** Set when the person changed the category after logging (a sign the AI got it wrong). */
+    @Column(name = "category_changed_at")
+    private Instant categoryChangedAt;
+
     private String merchant;
 
     private String note;

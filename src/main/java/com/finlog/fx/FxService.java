@@ -33,6 +33,16 @@ public class FxService {
     private final Function<String, Rates> fetcher;
     private final Clock clock;
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
+    private volatile Instant lastFetchedAt;
+    private volatile boolean servingCached;
+
+    /** When rates were last fetched, and whether the last refresh failed so older rates are being served. */
+    public record Status(Instant lastFetchedAt, boolean servingCached) {
+    }
+
+    public Status status() {
+        return new Status(lastFetchedAt, servingCached);
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     public FxService(FinLogProperties properties) {
@@ -57,9 +67,12 @@ public class FxService {
         try {
             Rates fresh = fetcher.apply(key);
             cache.put(key, new Cached(fresh, now));
+            lastFetchedAt = now;
+            servingCached = false;
             return fresh;
         } catch (RuntimeException e) {
             if (cached != null) {
+                servingCached = true;
                 log.warn("Exchange rate refresh for {} failed, serving older rates: {}", key, e.getMessage());
                 return cached.rates();
             }

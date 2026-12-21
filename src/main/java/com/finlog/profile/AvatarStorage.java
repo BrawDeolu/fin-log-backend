@@ -2,6 +2,7 @@ package com.finlog.profile;
 
 import com.finlog.config.FinLogProperties;
 import java.io.IOException;
+import jakarta.annotation.PostConstruct;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,6 +32,20 @@ public class AvatarStorage {
     AvatarStorage(Path dir, String publicUrl) {
         this.dir = dir.toAbsolutePath().normalize();
         this.publicUrl = publicUrl.replaceAll("/+$", "");
+    }
+
+    /** Fails startup if the avatar directory can't be written, instead of failing on the first upload. */
+    @PostConstruct
+    void verifyWritable() {
+        try {
+            Files.createDirectories(dir);
+            Path probe = Files.createTempFile(dir, "startup-check-", ".tmp");
+            Files.delete(probe);
+        } catch (IOException e) {
+            throw new IllegalStateException("Avatar directory " + dir
+                    + " is not writable by the application user; fix its ownership/permissions"
+                    + " or set AVATAR_DIR to a writable path", e);
+        }
     }
 
     /** Writes the photo and returns its new key. */

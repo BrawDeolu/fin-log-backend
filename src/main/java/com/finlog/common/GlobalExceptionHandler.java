@@ -57,7 +57,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleOther(Exception ex) {
         if (ex instanceof ErrorResponse error) {
             String detail = error.getBody().getDetail();
+            // Keep the headers the exception carries, e.g. Allow on a 405.
             return ResponseEntity.status(error.getStatusCode())
+                    .headers(error.getHeaders())
                     .body(Map.of("error", detail != null ? detail : "Request failed"));
         }
         log.error("Unhandled exception", ex);

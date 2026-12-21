@@ -39,6 +39,22 @@ public class User {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** {@code user}, {@code viewer} or {@code admin}. */
+    @Column(nullable = false, length = 10)
+    private String role = "user";
+
+    @Column(name = "role_updated_at")
+    private Instant roleUpdatedAt;
+
+    @Column(nullable = false)
+    private boolean disabled;
+
+    @Column(name = "disabled_reason", length = 300)
+    private String disabledReason;
+
+    @Column(name = "last_sign_in_at")
+    private Instant lastSignInAt;
+
     @PrePersist
     void prePersist() {
         if (createdAt == null) {

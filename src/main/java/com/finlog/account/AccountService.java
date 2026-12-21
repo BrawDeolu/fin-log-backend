@@ -46,6 +46,13 @@ public class AccountService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Type DELETE to confirm.");
         }
 
+        deleteAccountAndData(user);
+    }
+
+    /** Removes the user and everything they own, then their photo file. Also used by the admin dashboard. */
+    @Transactional
+    public void deleteAccountAndData(User user) {
+        UUID userId = user.getId();
         String avatarKey = profileRepository.findAvatarKeyByUserId(userId).orElse(null);
 
         transactionRepository.deleteAllForUser(userId);

@@ -70,7 +70,13 @@ finlog:
   google:
     # OAuth client ID(s) whose Google ID tokens we accept (comma-separated for web + mobile).
     client-ids: ${GOOGLE_CLIENT_IDS:}
+  admin:
+    # Comma-separated emails that become admins when they sign in (they can then add the rest of the team).
+    emails: ${ADMIN_EMAILS:}
   ai:
+    # JSON, per model: USD per million input/output tokens, USD per audio minute. Unlisted models cost 0.
+    # e.g. {"claude-sonnet-5-5":{"inputPerMillion":3,"outputPerMillion":15},"whisper-1":{"audioPerMinute":0.006}}
+    prices: ${AI_PRICES:{}}
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:}
       model: ${ANTHROPIC_MODEL:claude-sonnet-5-5}

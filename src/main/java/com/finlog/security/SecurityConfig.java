@@ -57,9 +57,24 @@ public class SecurityConfig {
                         // 400/404/500 into a misleading 401.
                         .requestMatchers("/error")
                         .permitAll()
+                        // Usage events from the landing page and the app; a token is optional.
+                        .requestMatchers(HttpMethod.POST, "/events")
+                        .permitAll()
+                        // Dashboard: viewers read, only admins change anything.
+                        .requestMatchers(HttpMethod.GET, "/admin/**")
+                        .hasAnyRole("VIEWER", "ADMIN")
+                        .requestMatchers("/admin/**")
+                        .hasRole("ADMIN")
                         .anyRequest().authenticated())
-                .exceptionHandling(e -> e.authenticationEntryPoint(
-                        (req, res, ex) -> res.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized")))
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint(
+                                (req, res, ex) -> res.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized"))
+                        .accessDeniedHandler((req, res, ex) -> {
+                            res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            res.setContentType("application/json");
+                            res.setCharacterEncoding("UTF-8");
+                            res.getWriter().write("{\"error\":\"You don't have access to this.\"}");
+                        }))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

@@ -78,7 +78,7 @@ public class TransactionService {
 
         List<Transaction> rows = new ArrayList<>();
         for (ExtractedTransaction e : extracted) {
-            Transaction t = toTransaction(user, e, request.text(), home);
+            Transaction t = toTransaction(user, e, request.text(), home, "voice".equals(request.via()) ? "voice" : "text");
             if (t.getAmount().compareTo(BigDecimal.ZERO) > 0) {
                 rows.add(t);
             }
@@ -121,7 +121,10 @@ public class TransactionService {
         Transaction transaction = transactionRepository
                 .findByIdAndUserId(id, user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
-        transaction.setCategory(category);
+        if (!category.equals(transaction.getCategory())) {
+            transaction.setCategory(category);
+            transaction.setCategoryChangedAt(java.time.Instant.now());
+        }
         return TransactionResponse.from(transaction);
     }
 
@@ -153,7 +156,8 @@ public class TransactionService {
         }
     }
 
-    private Transaction toTransaction(User user, ExtractedTransaction extracted, String rawText, String currency) {
+    private Transaction toTransaction(
+            User user, ExtractedTransaction extracted, String rawText, String currency, String via) {
         Transaction transaction = new Transaction();
         transaction.setUser(user);
         transaction.setKind("income".equals(extracted.kind()) ? "income" : "expense");
@@ -167,6 +171,7 @@ public class TransactionService {
         transaction.setMerchant(extracted.merchant());
         transaction.setNote(extracted.note());
         transaction.setRawText(rawText);
+        transaction.setVia(via);
         return transaction;
     }
 }

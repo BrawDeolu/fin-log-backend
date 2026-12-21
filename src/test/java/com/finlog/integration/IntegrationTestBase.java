@@ -40,6 +40,8 @@ public abstract class IntegrationTestBase {
 
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
     static final Path AVATAR_DIR;
+    /** Becomes an admin on sign-in (the ADMIN_EMAILS setting). */
+    static final String ADMIN_EMAIL = "root-admin@example.com";
 
     static {
         POSTGRES.start();
@@ -57,6 +59,9 @@ public abstract class IntegrationTestBase {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("finlog.storage.avatar-dir", AVATAR_DIR::toString);
         registry.add("finlog.public-url", () -> "https://api.finlog.test/api");
+        registry.add("finlog.admin.emails", () -> ADMIN_EMAIL);
+        registry.add("finlog.ai.prices", () -> "{\"test-model\":{\"inputPerMillion\":3,\"outputPerMillion\":15},"
+                + "\"test-stt\":{\"audioPerMinute\":0.006}}");
     }
 
     @Autowired protected MockMvc mvc;

@@ -277,6 +277,11 @@ public class AuthService {
 
     private AuthResponse issueSession(User user) {
         Instant now = Instant.now();
+        if (user.isDisabled()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account is disabled. Contact support.");
+        }
+        promoteConfiguredAdmin(user, now);
+        user.setLastSignInAt(now);
         String refreshToken = Tokens.randomToken();
         RefreshToken session = new RefreshToken();
         session.setUser(user);
@@ -287,6 +292,29 @@ public class AuthService {
         String accessToken = jwtService.generateToken(user.getId(), user.getEmail());
         Instant expiresAt = now.plus(properties.jwt().expirationMinutes(), ChronoUnit.MINUTES);
         return new AuthResponse(accessToken, refreshToken, expiresAt, user.getId(), user.getEmail());
+    }
+
+    /** Emails listed in ADMIN_EMAILS become admins when they sign in. */
+    private void promoteConfiguredAdmin(User user, Instant now) {
+        if (properties.admin() == null || properties.admin().emails() == null || "admin".equals(user.getRole())) {
+            return;
+        }
+        boolean listed = java.util.Arrays.stream(properties.admin().emails().split(","))
+                .map(String::trim)
+                .anyMatch(e -> !e.isEmpty() && e.equalsIgnoreCase(user.getEmail()));
+        if (listed) {
+            user.setRole("admin");
+            user.setRoleUpdatedAt(now);
+        }
+    }
+
+    /** Admin action: sends the confirmation email again. */
+    @Transactional
+    public void resendConfirmationForAdmin(User user) {
+        if (user.isEmailVerified()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This email is already confirmed.");
+        }
+        sendConfirmationEmail(user);
     }
 
     private void sendConfirmationEmail(User user) {

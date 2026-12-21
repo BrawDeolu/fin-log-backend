@@ -58,7 +58,7 @@ class TransactionServiceTest {
         when(fx.rates("NGN"))
                 .thenReturn(new FxService.Rates("NGN", Map.of("USD", new BigDecimal("0.001")), Instant.now()));
 
-        LogEntryResponse response = service.logEntry(owner, new LogEntryRequest("paid $20 for a hat", "NGN"));
+        LogEntryResponse response = service.logEntry(owner, new LogEntryRequest("paid $20 for a hat", "NGN", null));
 
         assertThat(response.ok()).isTrue();
         assertThat(response.count()).isEqualTo(1);
@@ -73,7 +73,7 @@ class TransactionServiceTest {
     void entryWithoutACurrencyFallsBackToTheMainOne() {
         when(ai.extractTransactions(any(), any(), any())).thenReturn(List.of(entry("500", null)));
 
-        var saved = service.logEntry(owner, new LogEntryRequest("spent 500 on beans", "NGN")).entries().get(0);
+        var saved = service.logEntry(owner, new LogEntryRequest("spent 500 on beans", "NGN", null)).entries().get(0);
 
         assertThat(saved.currency()).isEqualTo("NGN");
         assertThat(saved.fxRate()).isEqualByComparingTo("1");
@@ -86,7 +86,7 @@ class TransactionServiceTest {
         when(ai.extractTransactions(any(), any(), any())).thenReturn(List.of(entry("10", "ZZZ")));
         when(fx.rates("NGN")).thenReturn(new FxService.Rates("NGN", Map.of("USD", BigDecimal.ONE), Instant.now()));
 
-        var saved = service.logEntry(owner, new LogEntryRequest("10 zzz", "NGN")).entries().get(0);
+        var saved = service.logEntry(owner, new LogEntryRequest("10 zzz", "NGN", null)).entries().get(0);
 
         assertThat(saved.currency()).isEqualTo("NGN");
         assertThat(saved.amountHome()).isEqualByComparingTo("10");
@@ -97,7 +97,7 @@ class TransactionServiceTest {
         when(ai.extractTransactions(any(), any(), any())).thenReturn(List.of(entry("20", "USD")));
         when(fx.rates("NGN")).thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE));
 
-        LogEntryResponse response = service.logEntry(owner, new LogEntryRequest("paid $20", "NGN"));
+        LogEntryResponse response = service.logEntry(owner, new LogEntryRequest("paid $20", "NGN", null));
 
         assertThat(response.ok()).isFalse();
         verify(repository, never()).saveAll(any());

@@ -25,8 +25,10 @@ public class ClaudeAiClient implements AiClient {
     private final ObjectMapper objectMapper;
     private final String apiKey;
     private final String model;
+    private final AiCallRecorder recorder;
 
-    public ClaudeAiClient(FinLogProperties properties, ObjectMapper objectMapper) {
+    public ClaudeAiClient(FinLogProperties properties, ObjectMapper objectMapper, AiCallRecorder recorder) {
+        this.recorder = recorder;
         this.apiKey = properties.ai().anthropic().apiKey();
         this.model = properties.ai().anthropic().model();
         this.objectMapper = objectMapper;
@@ -50,7 +52,7 @@ public class ClaudeAiClient implements AiClient {
         userMessage.put("role", "user");
         userMessage.put("content", text);
 
-        JsonNode response = callAnthropic(body, "AI could not read that entry.");
+        JsonNode response = callAnthropic(body, "AI could not read that entry.", AiCallRecorder.LOG);
         JsonNode toolUse = findToolUse(response, EXTRACT_TOOL_NAME);
         if (toolUse == null) {
             throw new AiClientException("AI could not read that entry.");
@@ -82,7 +84,7 @@ public class ClaudeAiClient implements AiClient {
         userMessage.put("role", "user");
         userMessage.put("content", userPrompt);
 
-        JsonNode response = callAnthropic(body, "Advice is unavailable right now.");
+        JsonNode response = callAnthropic(body, "Advice is unavailable right now.", AiCallRecorder.ADVICE);
         StringBuilder text = new StringBuilder();
         for (JsonNode block : response.path("content")) {
             if ("text".equals(block.path("type").asText())) {
@@ -101,9 +103,11 @@ public class ClaudeAiClient implements AiClient {
         }
     }
 
-    private JsonNode callAnthropic(ObjectNode body, String failureMessage) {
+    /** Calls the provider and records the call (counts and outcome only, never the text). */
+    private JsonNode callAnthropic(ObjectNode body, String failureMessage, String feature) {
+        long started = System.nanoTime();
         try {
-            return restClient
+            JsonNode response = restClient
                     .post()
                     .header("x-api-key", apiKey)
                     .header("anthropic-version", ANTHROPIC_VERSION)
@@ -111,11 +115,24 @@ public class ClaudeAiClient implements AiClient {
                     .body(body)
                     .retrieve()
                     .body(JsonNode.class);
+            JsonNode usage = response == null ? null : response.path("usage");
+            recorder.record(feature, model,
+                    usage == null ? 0 : usage.path("input_tokens").asInt(0),
+                    usage == null ? 0 : usage.path("output_tokens").asInt(0),
+                    0, true, null, elapsedMs(started));
+            return response;
         } catch (RestClientResponseException e) {
+            recorder.record(feature, model, 0, 0, 0, false,
+                    "Provider answered " + e.getStatusCode().value(), elapsedMs(started));
             throw new AiClientException(failureMessage);
         } catch (RestClientException e) {
+            recorder.record(feature, model, 0, 0, 0, false, "Could not reach the provider", elapsedMs(started));
             throw new AiClientException(failureMessage);
         }
+    }
+
+    private static long elapsedMs(long startedNanos) {
+        return (System.nanoTime() - startedNanos) / 1_000_000;
     }
 
     private ObjectNode extractionTool(List<String> categories) {

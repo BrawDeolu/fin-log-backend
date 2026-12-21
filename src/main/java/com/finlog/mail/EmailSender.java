@@ -3,6 +3,7 @@ package com.finlog.mail;
 import com.finlog.config.FinLogProperties;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -39,6 +40,8 @@ public class EmailSender {
     private final RestClient resend;
     private final JavaMailSender mailSender;
     private final String from;
+    private volatile Instant lastSentAt;
+    private final java.util.concurrent.ConcurrentLinkedDeque<Instant> failures = new java.util.concurrent.ConcurrentLinkedDeque<>();
 
     public EmailSender(ObjectProvider<JavaMailSender> mailSender, FinLogProperties properties) {
         this.from = properties.mail().from();
@@ -62,13 +65,36 @@ public class EmailSender {
     }
 
     public void send(String to, String subject, String body) {
-        if (resend != null) {
-            sendWithResend(to, subject, body);
-        } else if (mailSender != null) {
-            sendWithSmtp(to, subject, body);
-        } else {
-            log.warn("No email provider configured; email not sent.\nTo: {}\nSubject: {}\n\n{}", to, subject, body);
+        try {
+            if (resend != null) {
+                sendWithResend(to, subject, body);
+            } else if (mailSender != null) {
+                sendWithSmtp(to, subject, body);
+            } else {
+                log.warn("No email provider configured; email not sent.\nTo: {}\nSubject: {}\n\n{}", to, subject, body);
+                return;
+            }
+            lastSentAt = Instant.now();
+        } catch (ResponseStatusException e) {
+            failures.add(Instant.now());
+            while (failures.size() > 1000) {
+                failures.pollFirst();
+            }
+            throw e;
         }
+    }
+
+    /** False when emails are only written to the log (no provider set). */
+    public boolean isConfigured() {
+        return resend != null || mailSender != null;
+    }
+
+    public Instant lastSentAt() {
+        return lastSentAt;
+    }
+
+    public long failuresSince(Instant since) {
+        return failures.stream().filter(t -> t.isAfter(since)).count();
     }
 
     /**

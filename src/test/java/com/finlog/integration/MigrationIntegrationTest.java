@@ -13,7 +13,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** V4 applied on top of a database that already has data (what production looks like on deploy day). */
+/** V4 (and then V5) applied on top of a database that already has data (what production looks like on deploy day). */
 class MigrationIntegrationTest {
 
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
@@ -51,7 +51,7 @@ class MigrationIntegrationTest {
             s.execute("insert into transactions(id,user_id,amount,currency,raw_text) values ('" + usd + "','" + user + "',20,'USD','b')");
             s.execute("insert into insights(id,user_id,advice) values (gen_random_uuid(),'" + user + "','old advice')");
 
-            assertThat(flyway("latest").migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(flyway("4").migrate().migrationsExecuted).isEqualTo(1);
 
             try (ResultSet r = s.executeQuery("select id, amount, amount_home, fx_rate from transactions order by amount")) {
                 int rows = 0;
@@ -69,6 +69,17 @@ class MigrationIntegrationTest {
             try (ResultSet r = s.executeQuery("select headline from insights")) {
                 assertThat(r.next()).isTrue();
                 assertThat(r.getString(1)).isNull();
+            }
+            // V5 (admin dashboard) on top of the same data: everyone stays a plain, enabled user; entries are "text"
+            assertThat(flyway("latest").migrate().migrationsExecuted).isEqualTo(1);
+            try (ResultSet r = s.executeQuery("select role, disabled from users")) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getString("role")).isEqualTo("user");
+                assertThat(r.getBoolean("disabled")).isFalse();
+            }
+            try (ResultSet r = s.executeQuery("select count(*) from transactions where via = 'text'")) {
+                r.next();
+                assertThat(r.getInt(1)).isEqualTo(2);
             }
             // new columns are NOT NULL from now on, and the settings table cascades with the user
             org.junit.jupiter.api.Assertions.assertThrows(java.sql.SQLException.class, () -> s.execute(

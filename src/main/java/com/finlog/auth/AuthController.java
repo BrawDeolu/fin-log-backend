@@ -123,6 +123,6 @@ public class AuthController {
     /** Session check: 200 with the current user if the access token is valid, 401 otherwise. */
     @GetMapping("/me")
     public MeResponse me(@AuthenticationPrincipal User user) {
-        return new MeResponse(user.getId(), user.getEmail(), user.getPasswordHash() != null, user.getGoogleId() != null);
+        return new MeResponse(user.getId(), user.getEmail(), user.getPasswordHash() != null, user.getGoogleId() != null, user.getRole());
     }
 }

@@ -66,7 +66,7 @@ class EmailSenderTest {
         FinLogProperties properties = new FinLogProperties(
                 null, null, null, null,
                 new FinLogProperties.Mail("FinLog <hello@finlog.test>", new FinLogProperties.Resend(apiKey, baseUrl)),
-                null, null, null, null, null);
+                null, null, null, null, null, null);
         @SuppressWarnings("unchecked")
         ObjectProvider<JavaMailSender> noSmtp = mock(ObjectProvider.class);
         return new EmailSender(noSmtp, properties);

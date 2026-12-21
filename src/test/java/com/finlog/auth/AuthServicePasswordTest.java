@@ -41,7 +41,7 @@ class AuthServicePasswordTest {
     void setUp() {
         FinLogProperties properties = new FinLogProperties(
                 new FinLogProperties.Jwt("x", 60), new FinLogProperties.Auth(30, false),
-                "https://app.finlog.ng/", null, null, null, null, null, null, null);
+                "https://app.finlog.ng/", null, null, null, null, null, null, null, null);
         service = new AuthService(
                 users, mock(ProfileRepository.class), refreshTokens, emailTokens, encoder, jwt, emailSender, properties);
         user = new User();

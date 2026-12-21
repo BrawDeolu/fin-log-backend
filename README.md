@@ -77,6 +77,8 @@ All settings are environment variables with local-friendly defaults (see `src/ma
 | `MAIL_FROM`, `RESEND_API_KEY` | Resend email delivery | unset (emails are logged) |
 | `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | SMTP delivery alternative | unset |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Claude access | empty, `claude-sonnet-5-5` |
+| `ADMIN_EMAILS` | Comma-separated emails that become admins (admin dashboard) when they sign in | empty |
+| `AI_PRICES` | JSON of per-model prices used for the dashboard's AI cost estimate (see `docs/IMPLEMENTATION.md`) | `{}` |
 
 ## API overview
 
