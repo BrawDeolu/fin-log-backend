@@ -32,6 +32,19 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
     List<CategoryTotal> totalsByCategory(
             @Param("userId") UUID userId, @Param("from") Instant from, @Param("to") Instant to);
 
+    /** Everything that isn't income with {@code from <= occurredAt < to}, largest first in the main currency. */
+    @Query("""
+            select t from Transaction t
+            where t.user.id = :userId and t.kind <> 'income' and t.occurredAt >= :from and t.occurredAt < :to
+            order by t.amountHome desc, t.occurredAt desc, t.id desc
+            """)
+    List<Transaction> largestExpenses(
+            @Param("userId") UUID userId, @Param("from") Instant from, @Param("to") Instant to, Pageable pageable);
+
+    /** When the user's earliest entry happened; null when they have none. */
+    @Query("select min(t.occurredAt) from Transaction t where t.user.id = :userId")
+    Instant firstEntryAt(@Param("userId") UUID userId);
+
     boolean existsByUserId(UUID userId);
 
     /**

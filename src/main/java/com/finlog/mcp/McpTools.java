@@ -6,7 +6,9 @@ import com.finlog.insight.dto.AdviceResponse;
 import com.finlog.profile.BudgetItem;
 import com.finlog.profile.Profile;
 import com.finlog.profile.ProfileRepository;
-import com.finlog.transaction.CategoryTotal;
+import com.finlog.transaction.PeriodTotals;
+import com.finlog.transaction.PeriodTotals.CategoryAmount;
+import com.finlog.transaction.PeriodTotals.Totals;
 import com.finlog.transaction.Transaction;
 import com.finlog.transaction.TransactionRepository;
 import com.finlog.transaction.TransactionService;
@@ -64,8 +66,7 @@ public class McpTools {
             + "for \"how am I doing\" questions and list_entries for specific entries. Amounts in results are "
             + "already in the right currency; don't convert them. FinLog is not a bank and cannot move money.";
 
-    /** Months and weeks follow the user's clock; most FinLog users are in Nigeria (same default as /plan). */
-    private static final ZoneId ZONE = ZoneId.of("Africa/Lagos");
+    private static final ZoneId ZONE = PeriodTotals.ZONE;
     private static final Instant FAR_FUTURE = Instant.parse("9999-12-31T00:00:00Z");
     private static final UUID MAX_ID = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
     private static final int MAX_CUSTOM_DAYS = 366;
@@ -77,6 +78,7 @@ public class McpTools {
 
     private final TransactionService transactions;
     private final TransactionRepository transactionRepository;
+    private final PeriodTotals periodTotals;
     private final ProfileRepository profiles;
     private final InsightService insights;
     private final ObjectMapper mapper;
@@ -314,9 +316,9 @@ public class McpTools {
             }
         }
 
-        Totals current = totals(user, from, to);
+        Totals current = periodTotals.between(user.getId(), from, to);
         long days = ChronoUnit.DAYS.between(from, to) + 1;
-        Totals previous = totals(user, from.minusDays(days), from.minusDays(1));
+        Totals previous = periodTotals.between(user.getId(), from.minusDays(days), from.minusDays(1));
         Profile profile = profiles.findByUserId(user.getId()).orElse(null);
 
         Map<String, Object> out = new LinkedHashMap<>();
@@ -328,12 +330,12 @@ public class McpTools {
         out.put("net", money2(current.in().subtract(current.out())));
         out.put("entryCount", current.count());
         out.put("byCategory", current.byCategory().entrySet().stream()
-                .sorted(Map.Entry.<String, BigDecimal[]>comparingByValue(Comparator.comparing((BigDecimal[] v) -> v[0]).reversed()))
+                .sorted(Map.Entry.<String, CategoryAmount>comparingByValue(Comparator.comparing(CategoryAmount::amount).reversed()))
                 .map(e -> {
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("category", e.getKey());
-                    row.put("amount", money2(e.getValue()[0]));
-                    row.put("count", e.getValue()[1].longValue());
+                    row.put("amount", money2(e.getValue().amount()));
+                    row.put("count", e.getValue().count());
                     return row;
                 }).toList());
 
@@ -353,29 +355,6 @@ public class McpTools {
         out.put("savings", savings != null && savings.signum() > 0 ? Map.of("savingsBudget", money2(savings)) : null);
         out.put("comparedToPrevious", Map.of("moneyOut", money2(previous.out())));
         return Outcome.ok(out);
-    }
-
-    private record Totals(BigDecimal in, BigDecimal out, long count, Map<String, BigDecimal[]> byCategory) {
-    }
-
-    private Totals totals(User user, LocalDate from, LocalDate to) {
-        List<CategoryTotal> rows = transactionRepository.totalsByCategory(
-                user.getId(), from.atStartOfDay(ZONE).toInstant(), to.plusDays(1).atStartOfDay(ZONE).toInstant());
-        BigDecimal in = BigDecimal.ZERO;
-        BigDecimal out = BigDecimal.ZERO;
-        long count = 0;
-        Map<String, BigDecimal[]> byCategory = new LinkedHashMap<>();
-        for (CategoryTotal r : rows) {
-            count += r.getCount();
-            if ("income".equals(r.getKind())) {
-                in = in.add(r.getTotal());
-            } else {
-                out = out.add(r.getTotal());
-                byCategory.merge(r.getCategory(), new BigDecimal[] {r.getTotal(), BigDecimal.valueOf(r.getCount())},
-                        (x, y) -> new BigDecimal[] {x[0].add(y[0]), x[1].add(y[1])});
-            }
-        }
-        return new Totals(in, out, count, byCategory);
     }
 
     // ------------------------------------------------------------------ get_plan

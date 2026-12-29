@@ -5,6 +5,7 @@ import com.finlog.ai.AiClientException;
 import com.finlog.insight.dto.AdviceRequest;
 import com.finlog.insight.dto.AdviceResponse;
 import com.finlog.insight.dto.InsightResponse;
+import com.finlog.profile.Profile;
 import com.finlog.profile.ProfileRepository;
 import com.finlog.profile.dto.ProfileResponse;
 import com.finlog.transaction.Transaction;
@@ -33,6 +34,9 @@ public class InsightService {
             You are FinLog's financial coach. You get a user's profile and recent transactions as JSON.
             Give practical, specific, warm advice. Use short paragraphs and a few "- " bullets. You may use a short bold **Heading** line to separate sections.
             Reference real numbers, their monthly budget and their stated goals where relevant. Keep it under 220 words. No disclaimers, no generic filler.
+            Every number you mention must come from Facts. Never add up, average or work out a figure from the entries yourself.
+            Use the entries only to mention a specific purchase as an example.
+            If a number you would like to use is not in Facts, say it in words without a figure.
             Start your reply with one line in exactly this form: "Headline: <8 words or fewer that sum up the advice>".
             Then a blank line, then the advice.
             """;
@@ -40,6 +44,7 @@ public class InsightService {
     private final InsightRepository insightRepository;
     private final TransactionService transactionService;
     private final ProfileRepository profileRepository;
+    private final CoachFactsService coachFactsService;
     private final AiClient aiClient;
     private final ObjectMapper objectMapper;
 
@@ -68,19 +73,19 @@ public class InsightService {
         }
 
         // Serialize DTOs, not entities: entities carry a lazy User (incl. password hash) that must not reach the prompt.
-        ProfileResponse profile = profileRepository
-                .findByUserId(user.getId())
-                .map(ProfileResponse::from)
-                .orElse(null);
+        Profile profile = profileRepository.findByUserId(user.getId()).orElse(null);
+        CoachFacts facts = coachFactsService.forUser(user.getId(), profile);
         List<TransactionResponse> transactionData =
                 transactions.stream().map(TransactionResponse::from).toList();
         String question = request.question() == null ? "" : request.question().trim();
-        String userPrompt = "Profile:\n"
-                + toJson(profile)
-                + "\n\nTransactions:\n"
+        String userPrompt = "Facts (computed by FinLog, already correct):\n"
+                + toJson(facts)
+                + "\n\nProfile:\n"
+                + toJson(profile == null ? null : ProfileResponse.from(profile))
+                + "\n\nRecent entries (latest " + transactions.size() + ", for examples only):\n"
                 + toJson(transactionData)
                 + "\n\n"
-                + (question.isEmpty() ? "Give me an overview and 3 things to improve." : "Question: " + question);
+                + (question.isEmpty() ? "Give me an overview and 3 things to improve." : question);
 
         String advice;
         try {
@@ -104,7 +109,8 @@ public class InsightService {
         try {
             return objectMapper.writeValueAsString(value);
         } catch (JacksonException e) {
-            return "{}";
+            // Advice written without the facts would be wrong, so don't ask for it.
+            throw new IllegalStateException("Could not write the coach's prompt", e);
         }
     }
 }

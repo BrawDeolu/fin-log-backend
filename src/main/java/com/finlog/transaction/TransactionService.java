@@ -43,7 +43,7 @@ public class TransactionService {
             "Other");
 
     private static final int LIST_LIMIT = 300;
-    private static final int ADVICE_CONTEXT_LIMIT = 200;
+    private static final int ADVICE_CONTEXT_LIMIT = 60;
 
     private final TransactionRepository transactionRepository;
     private final AiClient aiClient;
