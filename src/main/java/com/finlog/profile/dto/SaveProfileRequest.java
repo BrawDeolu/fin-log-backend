@@ -18,5 +18,5 @@ public record SaveProfileRequest(
         @PositiveOrZero @Digits(integer = 12, fraction = 2) BigDecimal savingsTarget,
         @Size(max = 1000) @Pattern(regexp = "[^\\u0000]*", message = "contains a character that isn't allowed") String goals,
         Boolean onboarded,
-        @Valid @Size(max = 30) List<BudgetItemRequest> budgetItems) {
+        @Size(max = 30) List<@Valid BudgetItemRequest> budgetItems) {
 }
