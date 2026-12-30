@@ -4,6 +4,7 @@ import com.finlog.transaction.dto.LogEntryRequest;
 import com.finlog.transaction.dto.LogEntryResponse;
 import com.finlog.transaction.dto.TransactionResponse;
 import com.finlog.transaction.dto.UpdateCategoryRequest;
+import com.finlog.common.RateLimits;
 import com.finlog.user.User;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TransactionController {
 
     private final TransactionService transactionService;
+    private final RateLimits rateLimits;
 
     @GetMapping
     public List<TransactionResponse> list(@AuthenticationPrincipal User user) {
@@ -39,6 +41,7 @@ public class TransactionController {
     @PostMapping("/log")
     public ResponseEntity<LogEntryResponse> logEntry(
             @AuthenticationPrincipal User user, @Valid @RequestBody LogEntryRequest request) {
+        rateLimits.checkAi(user.getId(), RateLimits.Ai.LOG);
         LogEntryResponse response = transactionService.logEntry(user, request);
         return response.ok() ? ResponseEntity.ok(response) : ResponseEntity.badRequest().body(response);
     }

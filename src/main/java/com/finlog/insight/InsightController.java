@@ -3,6 +3,7 @@ package com.finlog.insight;
 import com.finlog.insight.dto.AdviceRequest;
 import com.finlog.insight.dto.AdviceResponse;
 import com.finlog.insight.dto.InsightResponse;
+import com.finlog.common.RateLimits;
 import com.finlog.user.User;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class InsightController {
 
     private final InsightService insightService;
+    private final RateLimits rateLimits;
 
     @GetMapping
     public List<InsightResponse> list(@AuthenticationPrincipal User user) {
@@ -55,6 +57,7 @@ public class InsightController {
     @PostMapping("/advice")
     public ResponseEntity<AdviceResponse> getAdvice(
             @AuthenticationPrincipal User user, @Valid @RequestBody AdviceRequest request) {
+        rateLimits.checkAi(user.getId(), RateLimits.Ai.ADVICE);
         AdviceResponse response = insightService.getAdvice(user, request);
         return response.ok() ? ResponseEntity.ok(response) : ResponseEntity.badRequest().body(response);
     }

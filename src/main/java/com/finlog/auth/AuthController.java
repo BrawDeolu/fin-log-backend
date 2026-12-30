@@ -11,9 +11,12 @@ import com.finlog.auth.dto.RegisterRequest;
 import com.finlog.auth.dto.ResetPasswordRequest;
 import com.finlog.auth.dto.TokenRequest;
 import com.finlog.auth.dto.VerifyCodeRequest;
+import com.finlog.common.RateLimits;
+import com.finlog.mcp.McpCrypto;
 import com.finlog.security.GoogleIdentity;
 import com.finlog.security.GoogleTokenVerifier;
 import com.finlog.user.User;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +38,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final GoogleTokenVerifier googleTokenVerifier;
+    private final RateLimits rateLimits;
 
     /** 200 with a session, or 202 with {@code confirmationRequired} when email confirmation is on. */
     @PostMapping("/register")
@@ -44,7 +48,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        rateLimits.checkSignIn(McpCrypto.clientAddress(http), request.email());
         return authService.login(request.email(), request.password());
     }
 
@@ -97,7 +102,9 @@ public class AuthController {
     }
 
     @PostMapping("/email-code/verify")
-    public AuthResponse verifyLoginCode(@Valid @RequestBody VerifyCodeRequest request) {
+    public AuthResponse verifyLoginCode(
+            @Valid @RequestBody VerifyCodeRequest request, HttpServletRequest http) {
+        rateLimits.checkSignIn(McpCrypto.clientAddress(http), request.email());
         return authService.verifyLoginCode(request.email(), request.code());
     }
 

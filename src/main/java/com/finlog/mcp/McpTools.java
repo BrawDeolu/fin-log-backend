@@ -1,5 +1,7 @@
 package com.finlog.mcp;
 
+import com.finlog.common.RateLimits;
+import com.finlog.common.TooManyRequestsException;
 import com.finlog.insight.InsightService;
 import com.finlog.insight.dto.AdviceRequest;
 import com.finlog.insight.dto.AdviceResponse;
@@ -81,6 +83,7 @@ public class McpTools {
     private final PeriodTotals periodTotals;
     private final ProfileRepository profiles;
     private final InsightService insights;
+    private final RateLimits rateLimits;
     private final ObjectMapper mapper;
 
     public String requiredScope(String tool) {
@@ -170,6 +173,11 @@ public class McpTools {
         String text = string(a, "text");
         if (text == null || text.strip().length() < 2 || text.length() > 1000) {
             return Outcome.fail("Tell FinLog what you spent or received, in 2 to 1,000 characters.");
+        }
+        try {
+            rateLimits.checkAi(user.getId(), RateLimits.Ai.LOG);
+        } catch (TooManyRequestsException e) {
+            return Outcome.fail(e.getMessage());
         }
         LogEntryResponse response = transactions.logEntry(user, new LogEntryRequest(text, null, null), "assistant");
         if (!response.ok()) {
@@ -415,6 +423,11 @@ public class McpTools {
         }
         if (!transactionRepository.existsByUserId(user.getId())) {
             return Outcome.fail("Log a few entries first, then the coach will have something to say.");
+        }
+        try {
+            rateLimits.checkAi(user.getId(), RateLimits.Ai.ADVICE);
+        } catch (TooManyRequestsException e) {
+            return Outcome.fail(e.getMessage());
         }
         AdviceResponse response = insights.getAdvice(user, new AdviceRequest(question.strip()));
         if (!response.ok()) {
