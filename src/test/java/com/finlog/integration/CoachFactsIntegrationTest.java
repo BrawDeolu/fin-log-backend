@@ -132,4 +132,23 @@ class CoachFactsIntegrationTest extends IntegrationTestBase {
         assertThat(facts.get("changeVsLastMonth").isNull()).isTrue();
         assertThat(facts.get("thisMonth").has("projectedMoneyOut")).isFalse();
     }
+
+    @Test
+    void aPickedPeriodLimitsTheEntriesAndTheTagIsSavedButNotSentToTheModel() throws Exception {
+        Session me = register();
+        LocalDate first = LocalDate.now(PeriodTotals.ZONE).withDayOfMonth(1);
+        entry(me.userId(), "expense", "Transport", "100", "NGN", "100", firstOfThisMonth());
+        entry(me.userId(), "expense", "Transport", "777", "NGN", "777", firstOfThisMonth().minusSeconds(1));
+
+        String tag = "[Period: Last month (" + first.minusMonths(1) + " to " + first.minusDays(1) + "). Today is "
+                + LocalDate.now(PeriodTotals.ZONE) + ". Use only entries dated in this period.] ";
+        String question = "q".repeat(500);
+        String prompt = promptFor(me, tag + question);
+
+        assertThat(facts(prompt).at("/thisMonth/moneyOut").decimalValue()).isEqualByComparingTo("777");
+        assertThat(facts(prompt).at("/period/label").asString()).isEqualTo("Last month");
+        assertThat(prompt).contains("Recent entries (latest 1,").endsWith("]\n\n" + question).doesNotContain("[Period:");
+        assertThat(body(call(HttpMethod.GET, "/insights", me)).at("/0/question").asString()).isEqualTo(tag + question);
+        assertThat(promptFor(me, tag)).endsWith("\n\nGive me an overview and 3 things to improve.");
+    }
 }

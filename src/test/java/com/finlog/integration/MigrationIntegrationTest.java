@@ -71,7 +71,7 @@ class MigrationIntegrationTest {
                 assertThat(r.getString(1)).isNull();
             }
             // V5 (admin dashboard) on top of the same data: everyone stays a plain, enabled user; entries are "text"
-            assertThat(flyway("latest").migrate().migrationsExecuted).isEqualTo(2); // V5 and V6
+            assertThat(flyway("latest").migrate().migrationsExecuted).isEqualTo(4); // V5 to V8
             try (ResultSet r = s.executeQuery("select role, disabled from users")) {
                 assertThat(r.next()).isTrue();
                 assertThat(r.getString("role")).isEqualTo("user");
@@ -81,6 +81,11 @@ class MigrationIntegrationTest {
                 r.next();
                 assertThat(r.getInt(1)).isEqualTo(2);
             }
+            // V7: this user joined just now, so they aren't treated as gone quiet
+            try (ResultSet r = s.executeQuery("select count(*) from reminder_state")) {
+                r.next();
+                assertThat(r.getInt(1)).isZero();
+            }
             // new columns are NOT NULL from now on, and the settings table cascades with the user
             org.junit.jupiter.api.Assertions.assertThrows(java.sql.SQLException.class, () -> s.execute(
                     "insert into transactions(id,user_id,amount,raw_text) values (gen_random_uuid(),'" + user + "',1,'c')"));
@@ -89,6 +94,49 @@ class MigrationIntegrationTest {
             try (ResultSet r = s.executeQuery("select count(*) from notification_settings")) {
                 r.next();
                 assertThat(r.getInt(1)).isZero();
+            }
+        }
+    }
+
+    @Test
+    void quietUsersStartPausedAndNewsletterReadersAreQueuedForKit() throws Exception {
+        try (Connection c = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+                Statement s = c.createStatement()) {
+            s.execute("create schema launch");
+        }
+        java.util.function.Function<String, Flyway> launch = target -> Flyway.configure()
+                .dataSource(postgres.getJdbcUrl() + "&currentSchema=launch", postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration").defaultSchema("launch").target(target).load();
+        launch.apply("6").migrate();
+        try (Connection c = DriverManager.getConnection(
+                        postgres.getJdbcUrl() + "&currentSchema=launch", postgres.getUsername(), postgres.getPassword());
+                Statement s = c.createStatement()) {
+            for (String name : new String[] {"quiet", "active", "new"}) {
+                s.execute("insert into users(id,email,created_at) values (gen_random_uuid(),'" + name + "@Example.com',now() - interval '"
+                        + (name.equals("new") ? 3 : 90) + " days')");
+            }
+            s.execute("insert into transactions(id,user_id,amount,amount_home,fx_rate,raw_text,created_at)"
+                    + " select gen_random_uuid(),id,1,1,1,'a',now() - interval '20 days' from users where email like 'quiet%'");
+            s.execute("insert into transactions(id,user_id,amount,amount_home,fx_rate,raw_text,created_at)"
+                    + " select gen_random_uuid(),id,1,1,1,'a',now() - interval '2 days' from users where email like 'active%'");
+            s.execute("insert into notification_settings(user_id,email_on,updated_at)"
+                    + " select id, email like 'active%', '2026-01-02T00:00:00Z' from users");
+
+            launch.apply("latest").migrate();
+
+            try (ResultSet r = s.executeQuery("select string_agg(u.email, ',') from reminder_state st join users u on u.id = st.user_id"
+                    + " where st.paused_at is not null")) {
+                r.next();
+                assertThat(r.getString(1)).isEqualTo("quiet@Example.com");
+            }
+            try (ResultSet r = s.executeQuery("select string_agg(email || ' ' || action, ',') from kit_outbox")) {
+                r.next();
+                assertThat(r.getString(1)).isEqualTo("active@example.com subscribe_app");
+            }
+            try (ResultSet r = s.executeQuery("select count(*) from notification_settings"
+                    + " where newsletter_consent_at = '2026-01-02T00:00:00Z' and newsletter_source = 'app'")) {
+                r.next();
+                assertThat(r.getInt(1)).isEqualTo(1);
             }
         }
     }

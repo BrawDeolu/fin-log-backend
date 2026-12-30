@@ -59,6 +59,13 @@ public abstract class IntegrationTestBase {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("finlog.storage.avatar-dir", AVATAR_DIR::toString);
         registry.add("finlog.public-url", () -> "https://api.finlog.test/api");
+        registry.add("finlog.kit.cron", () -> "-");
+        registry.add("finlog.kit.base-url", FakeKit::url);
+        registry.add("finlog.kit.api-key", () -> "kit-test-key");
+        registry.add("finlog.kit.landing-form-id", () -> "41");
+        registry.add("finlog.kit.app-tag-id", () -> "7");
+        registry.add("finlog.kit.webhook-secret", () -> "whsec_test");
+        registry.add("finlog.reminders.cron", () -> "-");
         registry.add("finlog.admin.emails", () -> ADMIN_EMAIL);
         registry.add("finlog.ai.prices", () -> "{\"test-model\":{\"inputPerMillion\":3,\"outputPerMillion\":15},"
                 + "\"test-stt\":{\"audioPerMinute\":0.006}}");

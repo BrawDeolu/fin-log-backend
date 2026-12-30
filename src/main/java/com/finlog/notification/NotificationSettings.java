@@ -43,8 +43,28 @@ public class NotificationSettings {
     @Column(name = "coach_on", nullable = false)
     private boolean coachOn = true;
 
+    /** The FinLog newsletter, which people must opt in to. */
     @Column(name = "email_on", nullable = false)
     private boolean emailOn = false;
+
+    /** When they last turned the newsletter on, kept after they turn it off as proof of consent. */
+    @Column(name = "newsletter_consent_at")
+    private Instant newsletterConsentAt;
+
+    @Column(name = "newsletter_opted_out_at")
+    private Instant newsletterOptedOutAt;
+
+    /** Where they agreed: {@code app}. */
+    @Column(name = "newsletter_source", length = 20)
+    private String newsletterSource;
+
+    /** Opt-out, unlike the newsletter: these emails are about the user's own logging. */
+    @Column(name = "reminder_email_on", nullable = false)
+    private boolean reminderEmailOn = true;
+
+    /** IANA name; null until the app sends it. */
+    @Column(length = 64)
+    private String timezone;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;

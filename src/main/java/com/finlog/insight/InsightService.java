@@ -8,10 +8,12 @@ import com.finlog.insight.dto.InsightResponse;
 import com.finlog.profile.Profile;
 import com.finlog.profile.ProfileRepository;
 import com.finlog.profile.dto.ProfileResponse;
+import com.finlog.transaction.PeriodTotals;
 import com.finlog.transaction.Transaction;
 import com.finlog.transaction.TransactionService;
 import com.finlog.transaction.dto.TransactionResponse;
 import com.finlog.user.User;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +39,9 @@ public class InsightService {
             Every number you mention must come from Facts. Never add up, average or work out a figure from the entries yourself.
             Use the entries only to mention a specific purchase as an example.
             If a number you would like to use is not in Facts, say it in words without a figure.
+            Write every amount with the user's currency symbol and rounded to whole units, e.g. ₦336,983, never 336,983.24.
+            Facts covers the period the user picked, named in "period". Its numbers are in "thisMonth", whatever the period, and "lastMonth" is the period just before it.
+            Talk about the period in Facts by its name ("this month", "last month", "the last 3 months"), never "this period".
             Start your reply with one line in exactly this form: "Headline: <8 words or fewer that sum up the advice>".
             Then a blank line, then the advice.
             """;
@@ -67,17 +72,21 @@ public class InsightService {
 
     @Transactional
     public AdviceResponse getAdvice(User user, AdviceRequest request) {
-        List<Transaction> transactions = transactionService.recentForAdvice(user);
-        if (transactions.isEmpty()) {
+        if (!transactionService.hasEntries(user)) {
             return AdviceResponse.failure("Log a few entries first and I'll have something to say.");
         }
+        // Saved with its period tag (the app shows it on the answer), but the model gets the question alone.
+        String question = request.question() == null ? "" : request.question().trim();
+        LocalDate today = LocalDate.now(PeriodTotals.ZONE);
+        CoachPeriod.Question asked = CoachPeriod.read(question, today);
 
         // Serialize DTOs, not entities: entities carry a lazy User (incl. password hash) that must not reach the prompt.
         Profile profile = profileRepository.findByUserId(user.getId()).orElse(null);
-        CoachFacts facts = coachFactsService.forUser(user.getId(), profile);
+        CoachFacts facts = coachFactsService.forUser(user.getId(), profile, asked.period(), today);
+        List<Transaction> transactions = transactionService.recentForAdvice(
+                user, LocalDate.parse(facts.thisMonth().from()), LocalDate.parse(facts.thisMonth().to()));
         List<TransactionResponse> transactionData =
                 transactions.stream().map(TransactionResponse::from).toList();
-        String question = request.question() == null ? "" : request.question().trim();
         String userPrompt = "Facts (computed by FinLog, already correct):\n"
                 + toJson(facts)
                 + "\n\nProfile:\n"
@@ -85,7 +94,7 @@ public class InsightService {
                 + "\n\nRecent entries (latest " + transactions.size() + ", for examples only):\n"
                 + toJson(transactionData)
                 + "\n\n"
-                + (question.isEmpty() ? "Give me an overview and 3 things to improve." : question);
+                + (asked.text().isEmpty() ? "Give me an overview and 3 things to improve." : asked.text());
 
         String advice;
         try {

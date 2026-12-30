@@ -13,10 +13,15 @@ import java.util.List;
 public record CoachFacts(
         String today,
         String currency,
+        Period period,
         Plan plan,
         ThisMonth thisMonth,
         LastMonth lastMonth,
         Change changeVsLastMonth) {
+
+    /** What the user picked. {@link #thisMonth} has its numbers, whatever its length. */
+    public record Period(String label, String from, String to) {
+    }
 
     /** What the user planned, as saved on their profile. */
     public record Plan(BigDecimal monthlyIncome, List<BudgetItem> budgetItems) {
@@ -39,7 +44,7 @@ public record CoachFacts(
             Savings savings) {
     }
 
-    /** The whole of last month. */
+    /** The period before the picked one; the whole of last month when that is this month. */
     public record LastMonth(
             String from,
             String to,
@@ -64,8 +69,8 @@ public record CoachFacts(
     }
 
     /**
-     * This month so far against the same days of last month, {@code lastMonthFrom} to {@code lastMonthTo}, so a
-     * part-finished month isn't compared with a whole one.
+     * The picked period against the one before it, {@code lastMonthFrom} to {@code lastMonthTo}. This month so far is
+     * compared with the same days of last month, so a part-finished month isn't compared with a whole one.
      */
     public record Change(
             String lastMonthFrom,

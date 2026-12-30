@@ -10,7 +10,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
@@ -36,23 +35,34 @@ public class CoachFactsService {
     private final TransactionRepository transactionRepository;
 
     /** {@code profile} may be null. */
-    public CoachFacts forUser(UUID userId, Profile profile) {
-        return forUser(userId, profile, LocalDate.now(PeriodTotals.ZONE));
-    }
+    public CoachFacts forUser(UUID userId, Profile profile, CoachPeriod picked, LocalDate today) {
+        boolean currentMonth = picked.isCurrentMonth(today);
+        CoachPeriod period = picked;
+        if (picked.isAllTime()) {
+            LocalDate first = firstDay(userId);
+            period = new CoachPeriod(picked.label(), first == null || first.isAfter(today) ? today : first, today);
+        } else if (currentMonth) {
+            period = new CoachPeriod(picked.label(), picked.from(), today);
+        }
+        // The running month is counted to its end, like Pulse does.
+        LocalDate end = currentMonth ? today.withDayOfMonth(today.lengthOfMonth()) : period.to();
+        Totals current = periodTotals.between(userId, period.from(), end);
 
-    CoachFacts forUser(UUID userId, Profile profile, LocalDate today) {
-        YearMonth month = YearMonth.from(today);
-        Totals current = periodTotals.between(userId, month.atDay(1), month.atEndOfMonth());
-        YearMonth previousMonth = month.minusMonths(1);
-        Totals previous = periodTotals.between(userId, previousMonth.atDay(1), previousMonth.atEndOfMonth());
+        CoachPeriod compared = picked.isAllTime() ? null : period.before();
+        CoachPeriod previous = currentMonth
+                ? new CoachPeriod(null, period.from().minusMonths(1), period.from().minusDays(1))
+                : compared;
+        Totals before = previous == null ? null : periodTotals.between(userId, previous.from(), previous.to());
+        boolean comparable = before != null && before.count() > 0;
 
         return new CoachFacts(
                 today.toString(),
                 profile == null ? "NGN" : profile.getCurrency(),
+                new CoachFacts.Period(period.label(), period.from().toString(), period.to().toString()),
                 plan(profile),
-                thisMonth(userId, profile, today, month, current),
-                previous.count() == 0 ? null : lastMonth(previousMonth, previous),
-                previous.count() == 0 ? null : change(userId, today, previousMonth, current));
+                picked(userId, profile, today, period, end, currentMonth, picked.isOneMonth(), current),
+                comparable ? lastMonth(previous, before) : null,
+                comparable ? change(userId, compared, current) : null);
     }
 
     private static CoachFacts.Plan plan(Profile profile) {
@@ -64,17 +74,19 @@ public class CoachFactsService {
                         .toList());
     }
 
-    private CoachFacts.ThisMonth thisMonth(
-            UUID userId, Profile profile, LocalDate today, YearMonth month, Totals totals) {
-        int daysPassed = today.getDayOfMonth();
-        int daysLeft = month.lengthOfMonth() - daysPassed;
-        BigDecimal projected = canProject(userId, today)
-                ? totals.out().multiply(BigDecimal.valueOf(month.lengthOfMonth()))
+    /** A monthly budget says nothing about three months of spending, so it is only sent with a single month. */
+    private CoachFacts.ThisMonth picked(
+            UUID userId, Profile profile, LocalDate today, CoachPeriod period, LocalDate end, boolean currentMonth,
+            boolean oneMonth, Totals totals) {
+        int daysPassed = (int) ChronoUnit.DAYS.between(period.from(), period.to()) + 1;
+        int daysLeft = (int) ChronoUnit.DAYS.between(period.to(), end);
+        BigDecimal projected = currentMonth && canProject(userId, today)
+                ? totals.out().multiply(BigDecimal.valueOf(today.lengthOfMonth()))
                         .divide(BigDecimal.valueOf(daysPassed), 2, RoundingMode.HALF_UP)
                 : null;
         return new CoachFacts.ThisMonth(
-                month.atDay(1).toString(),
-                month.atEndOfMonth().toString(),
+                period.from().toString(),
+                end.toString(),
                 daysPassed,
                 daysLeft,
                 totals.count(),
@@ -84,9 +96,9 @@ public class CoachFactsService {
                 totals.out().divide(BigDecimal.valueOf(daysPassed), 2, RoundingMode.HALF_UP),
                 projected,
                 byCategory(totals),
-                largestExpenses(userId, month),
-                budget(profile, totals.out(), daysLeft),
-                profile == null || !isSet(profile.getSavingsTarget())
+                largestExpenses(userId, period.from(), end),
+                oneMonth ? budget(profile, totals.out(), daysLeft) : null,
+                !oneMonth || profile == null || !isSet(profile.getSavingsTarget())
                         ? null
                         : new CoachFacts.Savings(money(profile.getSavingsTarget())));
     }
@@ -96,16 +108,20 @@ public class CoachFactsService {
         if (today.getDayOfMonth() < MIN_DAYS_TO_PROJECT) {
             return false;
         }
-        Instant first = transactionRepository.firstEntryAt(userId);
-        return first != null
-                && ChronoUnit.DAYS.between(first.atZone(PeriodTotals.ZONE).toLocalDate(), today) + 1 >= MIN_DAYS_TO_PROJECT;
+        LocalDate first = firstDay(userId);
+        return first != null && ChronoUnit.DAYS.between(first, today) + 1 >= MIN_DAYS_TO_PROJECT;
     }
 
-    private List<CoachFacts.Expense> largestExpenses(UUID userId, YearMonth month) {
+    private LocalDate firstDay(UUID userId) {
+        Instant first = transactionRepository.firstEntryAt(userId);
+        return first == null ? null : first.atZone(PeriodTotals.ZONE).toLocalDate();
+    }
+
+    private List<CoachFacts.Expense> largestExpenses(UUID userId, LocalDate from, LocalDate to) {
         List<Transaction> rows = transactionRepository.largestExpenses(
                 userId,
-                month.atDay(1).atStartOfDay(PeriodTotals.ZONE).toInstant(),
-                month.plusMonths(1).atDay(1).atStartOfDay(PeriodTotals.ZONE).toInstant(),
+                from.atStartOfDay(PeriodTotals.ZONE).toInstant(),
+                to.plusDays(1).atStartOfDay(PeriodTotals.ZONE).toInstant(),
                 PageRequest.of(0, LARGEST_EXPENSES));
         return rows.stream()
                 .map(t -> new CoachFacts.Expense(
@@ -133,10 +149,10 @@ public class CoachFactsService {
                         : null);
     }
 
-    private static CoachFacts.LastMonth lastMonth(YearMonth month, Totals totals) {
+    private static CoachFacts.LastMonth lastMonth(CoachPeriod period, Totals totals) {
         return new CoachFacts.LastMonth(
-                month.atDay(1).toString(),
-                month.atEndOfMonth().toString(),
+                period.from().toString(),
+                period.to().toString(),
                 totals.count(),
                 money(totals.in()),
                 money(totals.out()),
@@ -144,10 +160,8 @@ public class CoachFactsService {
                 byCategory(totals));
     }
 
-    private CoachFacts.Change change(UUID userId, LocalDate today, YearMonth previousMonth, Totals current) {
-        LocalDate from = previousMonth.atDay(1);
-        LocalDate to = previousMonth.atDay(Math.min(today.getDayOfMonth(), previousMonth.lengthOfMonth()));
-        Totals before = periodTotals.between(userId, from, to);
+    private CoachFacts.Change change(UUID userId, CoachPeriod compared, Totals current) {
+        Totals before = periodTotals.between(userId, compared.from(), compared.to());
 
         Set<String> top = new TreeSet<>(topCategories(current));
         top.addAll(topCategories(before));
@@ -159,8 +173,8 @@ public class CoachFactsService {
                 .sorted(Comparator.comparing(CoachFacts.CategoryChange::thisMonth).reversed())
                 .toList();
         return new CoachFacts.Change(
-                from.toString(),
-                to.toString(),
+                compared.from().toString(),
+                compared.to().toString(),
                 money(current.out()),
                 money(before.out()),
                 before.out().signum() > 0 ? changePercent(current.out(), before.out()) : null,

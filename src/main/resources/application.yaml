@@ -15,6 +15,11 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  task:
+    scheduling:
+      pool:
+        # A long run of reminder emails must not hold up the other jobs.
+        size: 3
   flyway:
     locations: classpath:db/migration
     # Databases previously managed by Liquibase already contain the schema: treat it as V1 and
@@ -67,6 +72,19 @@ finlog:
     resend:
       api-key: ${RESEND_API_KEY:}
       base-url: ${RESEND_BASE_URL:https://api.resend.com}
+  kit:
+    # The newsletter (kit.com). Until the key, form and tag are set, changes wait in the kit_outbox table.
+    base-url: ${KIT_BASE_URL:https://api.kit.com}
+    api-key: ${KIT_API_KEY:}
+    # A form with double opt-in on.
+    landing-form-id: ${KIT_LANDING_FORM_ID:}
+    app-tag-id: ${KIT_APP_TAG_ID:}
+    # Shown once when the webhook endpoint is created. Unset = POST /webhooks/kit answers 401.
+    webhook-secret: ${KIT_WEBHOOK_SECRET:}
+    cron: ${KIT_CRON:30 * * * * *}
+  reminders:
+    # When due log reminder emails go out. Keep it every 15 minutes; "-" turns them off.
+    cron: ${REMINDER_CRON:0 */15 * * * *}
   google:
     # OAuth client ID(s) whose Google ID tokens we accept (comma-separated for web + mobile).
     client-ids: ${GOOGLE_CLIENT_IDS:}

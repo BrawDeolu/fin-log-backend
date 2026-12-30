@@ -145,4 +145,36 @@ class EmailSenderTest {
 
         assertThat(requests).isEmpty();
     }
+
+    @Test
+    void sendsHtmlHeadersAndTheGivenKey() {
+        sender("re_test_123", baseUrl()).send(new EmailSender.Message(
+                "user@example.com", "s", "plain", "<p>rich</p>", Map.of("List-Unsubscribe", "<https://x>"), "key-1"));
+
+        JsonNode json = objectMapper.readTree(requests.getFirst().body());
+        assertThat(json.path("text").asText()).isEqualTo("plain");
+        assertThat(json.path("html").asText()).isEqualTo("<p>rich</p>");
+        assertThat(json.path("headers").path("List-Unsubscribe").asText()).isEqualTo("<https://x>");
+        assertThat(requests.getFirst().headers().get("Idempotency-key")).containsExactly("key-1");
+    }
+
+    @Test
+    void sendsBothVersionsOverSmtp() throws Exception {
+        JavaMailSender smtp = mock(JavaMailSender.class);
+        jakarta.mail.internet.MimeMessage mime = new jakarta.mail.internet.MimeMessage((jakarta.mail.Session) null);
+        org.mockito.Mockito.when(smtp.createMimeMessage()).thenReturn(mime);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        org.mockito.Mockito.when(provider.getIfAvailable()).thenReturn(smtp);
+        FinLogProperties properties = new FinLogProperties(null, null, null, null,
+                new FinLogProperties.Mail("FinLog <hello@finlog.test>", null), null, null, null, null, null, null);
+
+        new EmailSender(provider, properties).send(new EmailSender.Message(
+                "user@example.com", "s", "plain", "<p>rich</p>", Map.of("List-Unsubscribe", "<https://x>"), "key-1"));
+
+        org.mockito.Mockito.verify(smtp).send(mime);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        mime.writeTo(out);
+        assertThat(out.toString(StandardCharsets.UTF_8)).contains("plain", "<p>rich</p>", "List-Unsubscribe: <https://x>");
+    }
 }

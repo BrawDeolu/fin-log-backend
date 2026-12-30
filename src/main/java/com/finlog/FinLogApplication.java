@@ -8,7 +8,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
 @EnableScheduling
-@EnableConfigurationProperties({FinLogProperties.class, com.finlog.mcp.McpProperties.class})
+@EnableConfigurationProperties({FinLogProperties.class, com.finlog.mcp.McpProperties.class,
+    com.finlog.newsletter.KitProperties.class})
 public class FinLogApplication {
 
     public static void main(String[] args) {

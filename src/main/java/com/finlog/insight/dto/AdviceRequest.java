@@ -2,5 +2,6 @@ package com.finlog.insight.dto;
 
 import jakarta.validation.constraints.Size;
 
-public record AdviceRequest(@Size(max = 500) String question) {
+/** The app puts the picked period in front of the question, so the limit leaves room for both. */
+public record AdviceRequest(@Size(max = 700) String question) {
 }

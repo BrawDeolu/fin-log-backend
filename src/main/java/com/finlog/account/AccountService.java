@@ -3,6 +3,7 @@ package com.finlog.account;
 import com.finlog.auth.EmailTokenRepository;
 import com.finlog.auth.RefreshTokenRepository;
 import com.finlog.insight.InsightRepository;
+import com.finlog.newsletter.NewsletterService;
 import com.finlog.notification.NotificationSettingsRepository;
 import com.finlog.profile.AvatarStorage;
 import com.finlog.profile.ProfileRepository;
@@ -30,6 +31,7 @@ public class AccountService {
     private final EmailTokenRepository emailTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final AvatarStorage avatarStorage;
+    private final NewsletterService newsletterService;
 
     /** Deletes the user and everything they own. Their refresh tokens go with them, so every session ends. */
     @Transactional
@@ -55,6 +57,7 @@ public class AccountService {
         UUID userId = user.getId();
         String avatarKey = profileRepository.findAvatarKeyByUserId(userId).orElse(null);
 
+        newsletterService.accountDeleted(user);
         transactionRepository.deleteAllForUser(userId);
         insightRepository.deleteAllForUser(userId);
         notificationSettingsRepository.deleteAllForUser(userId);

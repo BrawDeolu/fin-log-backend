@@ -18,15 +18,17 @@ src/main/java/com/finlog/
   ai/           Claude client and extracted-transaction model
   auth/         Register, login, refresh tokens, email confirmation/codes, Google sign-in
   config/       Typed properties, Jackson config, JWT secret guard
-  insight/      Generated spending insights
+  insight/      Money coach: computed facts and saved advice
   install/      Install status endpoint
   mail/         Email sending (Resend / SMTP / log)
+  newsletter/   Newsletter sign-ups through Kit
   plan/         Budget plan
   profile/      User profile and budget items
+  reminder/     Log reminder emails and "nothing spent" days
   security/     Security config, JWT service/filter, Google token verification
   transaction/  Transactions and natural-language logging
   user/         User entity
-src/main/resources/db/migration/   Flyway migrations (V1..V3)
+src/main/resources/db/migration/   Flyway migrations (V1..V8)
 deploy/                            deploy.sh and nginx config
 docs/IMPLEMENTATION.md             Implementation notes
 postman/                           Postman collection
@@ -76,6 +78,9 @@ All settings are environment variables with local-friendly defaults (see `src/ma
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed browser origins (wildcards supported) | `localhost:3000`, `localhost:5173` |
 | `MAIL_FROM`, `RESEND_API_KEY` | Resend email delivery | unset (emails are logged) |
 | `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | SMTP delivery alternative | unset |
+| `REMINDER_CRON` | When due log reminder emails are sent; `-` turns them off | every 15 minutes |
+| `KIT_API_KEY`, `KIT_LANDING_FORM_ID`, `KIT_APP_TAG_ID` | Newsletter through Kit; until all three are set, changes wait in the database | empty |
+| `KIT_WEBHOOK_SECRET` | Checks Kit's unsubscribe webhook (`POST /api/webhooks/kit`) | empty (answers 401) |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Claude access | empty, `claude-sonnet-5-5` |
 | `ADMIN_EMAILS` | Comma-separated emails that become admins (admin dashboard) when they sign in | empty |
 | `AI_PRICES` | JSON of per-model prices used for the dashboard's AI cost estimate (see `docs/IMPLEMENTATION.md`) | `{}` |
@@ -91,6 +96,8 @@ All routes are prefixed with `/api`.
 | Profile (`/profile`) | `GET`, `PUT` |
 | Plan (`/plan`) | `GET` |
 | Insights (`/insights`) | `GET`, `POST /advice` |
+| Settings and streak | `GET`/`PUT /settings/notifications`; `GET /streak/no-spend`, `PUT`/`DELETE /streak/no-spend/{date}` |
+| Newsletter | `POST /newsletter/subscribe` (public), `POST /webhooks/kit` (signed) |
 | Install | `GET /install/status` |
 
 A ready-to-import Postman collection is in `postman/FinLog.postman_collection.json`.

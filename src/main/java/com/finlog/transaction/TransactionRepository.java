@@ -14,6 +14,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
     List<Transaction> findByUserIdOrderByOccurredAtDesc(UUID userId, Pageable pageable);
 
+    List<Transaction> findByUserIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
+            UUID userId, Instant from, Instant to, Pageable pageable);
+
     Optional<Transaction> findByIdAndUserId(UUID id, UUID userId);
 
     List<Transaction> findByUserId(UUID userId);

@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.finlog.auth.EmailTokenRepository;
 import com.finlog.auth.RefreshTokenRepository;
 import com.finlog.insight.InsightRepository;
+import com.finlog.newsletter.NewsletterService;
 import com.finlog.notification.NotificationSettingsRepository;
 import com.finlog.profile.AvatarStorage;
 import com.finlog.profile.ProfileRepository;
@@ -34,9 +35,10 @@ class AccountServiceTest {
     private final RefreshTokenRepository refreshTokens = mock(RefreshTokenRepository.class);
     private final EmailTokenRepository emailTokens = mock(EmailTokenRepository.class);
     private final AvatarStorage avatars = mock(AvatarStorage.class);
+    private final NewsletterService newsletter = mock(NewsletterService.class);
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private final AccountService service = new AccountService(
-            users, profiles, transactions, insights, settings, refreshTokens, emailTokens, encoder, avatars);
+            users, profiles, transactions, insights, settings, refreshTokens, emailTokens, encoder, avatars, newsletter);
     private final User user = new User();
 
     @BeforeEach

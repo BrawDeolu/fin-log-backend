@@ -1,9 +1,12 @@
 package com.finlog.mail;
 
 import com.finlog.config.FinLogProperties;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -15,8 +18,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.BufferingClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -25,13 +28,18 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Sends plain-text emails through Resend's HTTP API when {@code RESEND_API_KEY} is set, otherwise
+ * Sends emails through Resend's HTTP API when {@code RESEND_API_KEY} is set, otherwise
  * over SMTP when {@code SPRING_MAIL_HOST} is set. With neither, the email is logged instead so
  * local development works without a mail provider.
  */
 @Slf4j
 @Component
 public class EmailSender {
+
+    /** {@code html} may be null for a plain-text email. Resend delivers one email per idempotency key a day. */
+    public record Message(
+            String to, String subject, String text, String html, Map<String, String> headers, String idempotencyKey) {
+    }
 
     private static final Duration RESEND_TIMEOUT = Duration.ofSeconds(10);
     /** Resend rejects API requests without a User-Agent (403). */
@@ -65,13 +73,18 @@ public class EmailSender {
     }
 
     public void send(String to, String subject, String body) {
+        send(new Message(to, subject, body, null, Map.of(), UUID.randomUUID().toString()));
+    }
+
+    public void send(Message message) {
         try {
             if (resend != null) {
-                sendWithResend(to, subject, body);
+                sendWithResend(message);
             } else if (mailSender != null) {
-                sendWithSmtp(to, subject, body);
+                sendWithSmtp(message);
             } else {
-                log.warn("No email provider configured; email not sent.\nTo: {}\nSubject: {}\n\n{}", to, subject, body);
+                log.warn("No email provider configured; email not sent.\nTo: {}\nSubject: {}\n\n{}",
+                        message.to(), message.subject(), message.text());
                 return;
             }
             lastSentAt = Instant.now();
@@ -101,14 +114,24 @@ public class EmailSender {
      * POST /emails. A server error or network failure is retried once with the same
      * Idempotency-Key, so Resend never delivers the email twice.
      */
-    private void sendWithResend(String to, String subject, String body) {
-        Map<String, Object> request = Map.of("from", from, "to", List.of(to), "subject", subject, "text", body);
-        String idempotencyKey = UUID.randomUUID().toString();
+    private void sendWithResend(Message message) {
+        String to = message.to();
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("from", from);
+        request.put("to", List.of(to));
+        request.put("subject", message.subject());
+        request.put("text", message.text());
+        if (message.html() != null) {
+            request.put("html", message.html());
+        }
+        if (!message.headers().isEmpty()) {
+            request.put("headers", message.headers());
+        }
         for (int attempt = 1; ; attempt++) {
             try {
                 resend.post()
                         .uri("/emails")
-                        .header("Idempotency-Key", idempotencyKey)
+                        .header("Idempotency-Key", message.idempotencyKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(request)
                         .retrieve()
@@ -128,16 +151,24 @@ public class EmailSender {
         }
     }
 
-    private void sendWithSmtp(String to, String subject, String body) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(from);
-        message.setTo(to);
-        message.setSubject(subject);
-        message.setText(body);
+    private void sendWithSmtp(Message message) {
         try {
-            mailSender.send(message);
-        } catch (MailException e) {
-            log.error("Failed to send email to {}", to, e);
+            MimeMessage mime = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mime, message.html() != null, "UTF-8");
+            helper.setFrom(from);
+            helper.setTo(message.to());
+            helper.setSubject(message.subject());
+            if (message.html() == null) {
+                helper.setText(message.text());
+            } else {
+                helper.setText(message.text(), message.html());
+            }
+            for (Map.Entry<String, String> header : message.headers().entrySet()) {
+                mime.setHeader(header.getKey(), header.getValue());
+            }
+            mailSender.send(mime);
+        } catch (MailException | MessagingException e) {
+            log.error("Failed to send email to {}", message.to(), e);
             throw unavailable();
         }
     }

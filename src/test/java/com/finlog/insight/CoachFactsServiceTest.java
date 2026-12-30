@@ -96,7 +96,12 @@ class CoachFactsServiceTest {
     }
 
     private CoachFacts on(String today, Profile profile) {
-        return service.forUser(USER, profile, LocalDate.parse(today));
+        return ask(today, profile, "How am I doing?");
+    }
+
+    private CoachFacts ask(String today, Profile profile, String question) {
+        LocalDate day = LocalDate.parse(today);
+        return service.forUser(USER, profile, CoachPeriod.read(question, day).period(), day);
     }
 
     private CoachFacts on(String today) {
@@ -281,5 +286,66 @@ class CoachFactsServiceTest {
         assertThat(facts.at("/thisMonth/savings").isNull()).isTrue();
         assertThat(facts.get("thisMonth").has("projectedMoneyOut")).isFalse();
         assertThat(text).contains("\"monthlyIncome\":450000.00", "{\"label\":\"Rent\",\"amount\":1500.50}");
+    }
+
+    @Test
+    void lastMonthIsComparedWithTheWholeMonthBefore() {
+        spend("2026-10-31", "Transport", "100");
+        spend("2026-11-30", "Transport", "150");
+        spend("2026-12-01", "Transport", "999");
+
+        CoachFacts facts = ask("2026-12-29", profile("300", "50"),
+                "[Period: Last month (2026-11-01 to 2026-11-30). Today is 2026-12-29.] Hi");
+        assertThat(facts.period()).isEqualTo(new CoachFacts.Period("Last month", "2026-11-01", "2026-11-30"));
+        assertThat(facts.thisMonth().moneyOut()).isEqualTo("150.00");
+        assertThat(facts.thisMonth().daysPassed()).isEqualTo(30);
+        assertThat(facts.thisMonth().daysLeft()).isZero();
+        assertThat(facts.thisMonth().averageDailySpend()).isEqualTo("5.00");
+        assertThat(facts.thisMonth().projectedMoneyOut()).isNull();
+        assertThat(facts.thisMonth().budget().usedPercent()).isEqualTo(50);
+        assertThat(facts.thisMonth().largestExpenses()).hasSize(1);
+        assertThat(facts.lastMonth().from()).isEqualTo("2026-10-01");
+        assertThat(facts.lastMonth().to()).isEqualTo("2026-10-31");
+        assertThat(facts.changeVsLastMonth().moneyOutPercent()).isEqualTo(50);
+    }
+
+    @Test
+    void threeMonthsHaveNoMonthlyBudgetAndCompareWithTheThreeBefore() {
+        spend("2026-07-01", "Transport", "100");
+        spend("2026-09-30", "Transport", "500");
+        spend("2026-10-01", "Transport", "200");
+
+        CoachFacts facts = ask("2026-12-29", profile("300", "50"),
+                "[Period: Last 3 months (2026-10-01 to 2026-12-29). Today is 2026-12-29.] Hi");
+        assertThat(facts.thisMonth().moneyOut()).isEqualTo("200.00");
+        assertThat(facts.thisMonth().budget()).isNull();
+        assertThat(facts.thisMonth().savings()).isNull();
+        assertThat(facts.thisMonth().projectedMoneyOut()).isNull();
+        assertThat(facts.lastMonth().from()).isEqualTo("2026-07-01");
+        assertThat(facts.lastMonth().to()).isEqualTo("2026-09-29");
+        assertThat(facts.changeVsLastMonth().moneyOutPercent()).isEqualTo(100);
+    }
+
+    @Test
+    void allTimeCoversEverythingAndComparesWithNothing() {
+        spend("2024-02-10", "Transport", "100");
+        spend("2026-12-02", "Transport", "50");
+
+        CoachFacts facts = ask("2026-12-29", profile("300", null), "[Period: All time. Today is 2026-12-29.] Hi");
+        assertThat(facts.period()).isEqualTo(new CoachFacts.Period("All time", "2024-02-10", "2026-12-29"));
+        assertThat(facts.thisMonth().moneyOut()).isEqualTo("150.00");
+        assertThat(facts.thisMonth().budget()).isNull();
+        assertThat(facts.lastMonth()).isNull();
+        assertThat(facts.changeVsLastMonth()).isNull();
+    }
+
+    @Test
+    void theThisMonthTagGivesTheSameFactsAsNoTag() {
+        spend("2026-11-10", "Transport", "100");
+        spend("2026-12-10", "Transport", "150");
+
+        assertThat(ask("2026-12-29", profile("300", "50"),
+                        "[Period: This month (2026-12-01 to 2026-12-29). Today is 2026-12-29. Use only entries dated in this period.] Hi"))
+                .isEqualTo(on("2026-12-29", profile("300", "50")));
     }
 }

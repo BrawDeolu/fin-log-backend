@@ -1,6 +1,11 @@
 package com.finlog.notification;
 
+import com.finlog.newsletter.NewsletterService;
+import com.finlog.reminder.ReminderStore;
 import com.finlog.user.User;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,6 +22,8 @@ public class NotificationSettingsService {
             List.of("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday");
 
     private final NotificationSettingsRepository repository;
+    private final ReminderStore reminderStore;
+    private final NewsletterService newsletterService;
 
     @Transactional(readOnly = true)
     public NotificationSettingsDto get(User user) {
@@ -44,8 +51,35 @@ public class NotificationSettingsService {
         row.setWeeklyOn(dto.weekly().on());
         row.setWeeklyDay(dto.weekly().day());
         row.setCoachOn(dto.coach().on());
+        if (row.isEmailOn() != dto.email().on()) {
+            if (dto.email().on()) {
+                row.setNewsletterConsentAt(Instant.now());
+                row.setNewsletterSource("app");
+            } else {
+                row.setNewsletterOptedOutAt(Instant.now());
+            }
+            newsletterService.changedInApp(user, dto.email().on());
+        }
         row.setEmailOn(dto.email().on());
+        if (dto.reminderEmail() != null) {
+            if (row.isReminderEmailOn() && !dto.reminderEmail().on()) {
+                reminderStore.recordOptOut(user.getId(), "app");
+            }
+            row.setReminderEmailOn(dto.reminderEmail().on());
+        }
+        if (isTimezone(dto.timezone())) {
+            row.setTimezone(dto.timezone());
+        }
         return toDto(repository.save(row));
+    }
+
+    /** An unknown zone is ignored rather than failing the whole save. */
+    private static boolean isTimezone(String name) {
+        try {
+            return name != null && name.length() <= 64 && ZoneId.of(name) != null;
+        } catch (DateTimeException e) {
+            return false;
+        }
     }
 
     private NotificationSettingsDto toDto(NotificationSettings s) {
@@ -54,6 +88,8 @@ public class NotificationSettingsService {
                 new NotificationSettingsDto.Budget(s.isBudgetOn(), s.getBudgetAt()),
                 new NotificationSettingsDto.Weekly(s.isWeeklyOn(), s.getWeeklyDay()),
                 new NotificationSettingsDto.Coach(s.isCoachOn()),
-                new NotificationSettingsDto.Email(s.isEmailOn()));
+                new NotificationSettingsDto.Email(s.isEmailOn()),
+                new NotificationSettingsDto.ReminderEmail(s.isReminderEmailOn()),
+                s.getTimezone());
     }
 }

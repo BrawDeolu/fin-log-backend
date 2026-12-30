@@ -60,6 +60,12 @@ public class SecurityConfig {
                         // Usage events from the landing page and the app; a token is optional.
                         .requestMatchers(HttpMethod.POST, "/events")
                         .permitAll()
+                        // The landing page's newsletter form, and Kit's signed webhook.
+                        .requestMatchers(HttpMethod.POST, "/newsletter/subscribe", "/webhooks/kit")
+                        .permitAll()
+                        // Reminder unsubscribe links carry their own signature.
+                        .requestMatchers("/reminders/unsubscribe")
+                        .permitAll()
                         // The MCP connector: assistants authenticate with their own tokens, which the
                         // MCP controllers check themselves (they must answer with WWW-Authenticate headers).
                         .requestMatchers("/mcp", "/oauth/**", "/.well-known/**")

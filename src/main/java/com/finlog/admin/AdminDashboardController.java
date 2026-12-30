@@ -19,6 +19,7 @@ public class AdminDashboardController {
     private final OverviewService overviewService;
     private final AiStatsService aiStatsService;
     private final StatusService statusService;
+    private final ReminderStatsService reminderStatsService;
 
     @GetMapping("/funnel")
     public FunnelService.Funnel funnel(
@@ -61,6 +62,13 @@ public class AdminDashboardController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String bucket) {
         return aiStatsService.stats(from, to, bucket);
+    }
+
+    @GetMapping("/reminders")
+    public ReminderStatsService.ReminderStats reminders(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return reminderStatsService.stats(from, to);
     }
 
     @GetMapping("/status")

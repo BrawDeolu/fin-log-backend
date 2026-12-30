@@ -12,6 +12,7 @@ import com.finlog.transaction.dto.TransactionResponse;
 import com.finlog.user.User;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -60,9 +61,18 @@ public class TransactionService {
     }
 
     @Transactional(readOnly = true)
-    public List<Transaction> recentForAdvice(User user) {
-        return transactionRepository.findByUserIdOrderByOccurredAtDesc(
-                user.getId(), PageRequest.of(0, ADVICE_CONTEXT_LIMIT));
+    public boolean hasEntries(User user) {
+        return transactionRepository.existsByUserId(user.getId());
+    }
+
+    /** The latest entries between two days, both included. */
+    @Transactional(readOnly = true)
+    public List<Transaction> recentForAdvice(User user, LocalDate from, LocalDate to) {
+        return transactionRepository.findByUserIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
+                user.getId(),
+                from.atStartOfDay(PeriodTotals.ZONE).toInstant(),
+                to.plusDays(1).atStartOfDay(PeriodTotals.ZONE).toInstant(),
+                PageRequest.of(0, ADVICE_CONTEXT_LIMIT));
     }
 
     public LogEntryResponse logEntry(User user, LogEntryRequest request) {

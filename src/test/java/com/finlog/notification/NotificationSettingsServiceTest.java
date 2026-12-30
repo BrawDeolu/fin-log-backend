@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.finlog.newsletter.NewsletterService;
+import com.finlog.reminder.ReminderStore;
 import com.finlog.user.User;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,7 +17,9 @@ import org.springframework.web.server.ResponseStatusException;
 class NotificationSettingsServiceTest {
 
     private final NotificationSettingsRepository repository = mock(NotificationSettingsRepository.class);
-    private final NotificationSettingsService service = new NotificationSettingsService(repository);
+    private final ReminderStore reminders = mock(ReminderStore.class);
+    private final NewsletterService newsletter = mock(NewsletterService.class);
+    private final NotificationSettingsService service = new NotificationSettingsService(repository, reminders, newsletter);
     private final User user = new User();
 
     NotificationSettingsServiceTest() {
@@ -29,7 +33,9 @@ class NotificationSettingsServiceTest {
                 new NotificationSettingsDto.Budget(true, at),
                 new NotificationSettingsDto.Weekly(true, day),
                 new NotificationSettingsDto.Coach(false),
-                new NotificationSettingsDto.Email(true));
+                new NotificationSettingsDto.Email(true),
+                new NotificationSettingsDto.ReminderEmail(true),
+                "Europe/London");
     }
 
     @Test
@@ -43,6 +49,8 @@ class NotificationSettingsServiceTest {
         assertThat(settings.weekly()).isEqualTo(new NotificationSettingsDto.Weekly(true, "Sunday"));
         assertThat(settings.coach().on()).isTrue();
         assertThat(settings.email().on()).isFalse();
+        assertThat(settings.reminderEmail().on()).isTrue();
+        assertThat(settings.timezone()).isNull();
     }
 
     @Test
